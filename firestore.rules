@@ -97,11 +97,6 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    match /daily-challenges/{id} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
     match /config/{id} {
       allow read: if true;
       allow write: if isAdmin();
@@ -176,12 +171,6 @@ service cloud.firestore {
         ));
 
       allow delete: if isAdmin();
-
-      match /daily-completions/{challengeId} {
-        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-        allow create: if signedIn() && request.auth.uid == uid;
-        allow update, delete: if isAdmin();
-      }
 
       match /meta/{docId} {
         allow read, write: if signedIn() && (request.auth.uid == uid || isAdmin());

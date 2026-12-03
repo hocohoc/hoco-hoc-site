@@ -7,7 +7,7 @@ export type Badge = {
   name: string
   description: string
   icon: string // emoji
-  condition: (profile: Profile, streakDays: number, completedChallenges: number) => boolean
+  condition: (profile: Profile, streakDays: number) => boolean
 }
 
 export type UserBadges = {
@@ -89,20 +89,6 @@ export const ALL_BADGES: Badge[] = [
     icon: "🏅",
     condition: (_, streak) => streak >= 7,
   },
-  {
-    id: "daily-challenge-1",
-    name: "Challenger",
-    description: "Complete your first daily challenge",
-    icon: "⚡",
-    condition: (_, __, challenges) => challenges >= 1,
-  },
-  {
-    id: "daily-challenge-5",
-    name: "Challenge Master",
-    description: "Complete 5 daily challenges",
-    icon: "🌟",
-    condition: (_, __, challenges) => challenges >= 5,
-  },
 ]
 
 // Get or initialize user badge data
@@ -124,8 +110,7 @@ export async function getUserBadges(uid: string): Promise<UserBadges> {
 // Update streak and check for new badges
 export async function updateBadgesAndStreak(
   uid: string,
-  profile: Profile,
-  completedChallenges: number
+  profile: Profile
 ): Promise<{ newBadges: Badge[]; badges: UserBadges }> {
   const ref = doc(db, `users/${uid}/meta`, "badges")
   const existing = await getUserBadges(uid)
@@ -152,7 +137,7 @@ export async function updateBadgesAndStreak(
   const earned = [...existing.earned]
 
   for (const badge of ALL_BADGES) {
-    if (!earned.includes(badge.id) && badge.condition(profile, currentStreak, completedChallenges)) {
+    if (!earned.includes(badge.id) && badge.condition(profile, currentStreak)) {
       earned.push(badge.id)
       newBadges.push(badge)
     }

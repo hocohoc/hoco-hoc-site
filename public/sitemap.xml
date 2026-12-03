@@ -85,12 +85,6 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hocohoc.org/daily-challenge/</loc>
-    <lastmod>2026-08-30</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://hocohoc.org/recruitment/</loc>
     <lastmod>2026-08-30</lastmod>
     <changefreq>monthly</changefreq>
