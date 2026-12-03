@@ -17,7 +17,7 @@ const games: Game[] = [
     path: "/game/Purrceptron",
     description: "Train Purr-ceptron to tell cats from fish!",
     image: "/game/cat/preview.png",
-    earnsPoints: true,
+    earnsPoints: false,
     tag: "AI / ML",
   },
   {
@@ -25,7 +25,7 @@ const games: Game[] = [
     path: "/game/Flexibot",
     description: "Train FlexiBot to recognize anything you want!",
     image: "/game/flexibot/preview.png",
-    earnsPoints: true,
+    earnsPoints: false,
     tag: "AI / ML",
   },
   {
