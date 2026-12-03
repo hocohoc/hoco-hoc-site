@@ -72,7 +72,9 @@ export default function BinaryDecoderPage() {
 
         if (result.correct) {
             const pointsMsg = user 
-                ? `Correct! You earned ${result.pointsEarned} points!`
+                ? (result.saveFailed
+                    ? "Correct! Your points could not be saved. Check your connection and try again."
+                    : `Correct! You earned ${result.pointsEarned} points!`)
                 : `Correct! (Sign in to earn ${challenge.points} points)`;
             setFeedback({
                 show: true,

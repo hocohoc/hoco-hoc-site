@@ -17,7 +17,7 @@ const games: Game[] = [
     path: "/game/Purrceptron",
     description: "Train Purr-ceptron to tell cats from fish!",
     image: "/game/cat/preview.png",
-    earnsPoints: false,
+    earnsPoints: true,
     tag: "AI / ML",
   },
   {
@@ -25,7 +25,7 @@ const games: Game[] = [
     path: "/game/Flexibot",
     description: "Train FlexiBot to recognize anything you want!",
     image: "/game/flexibot/preview.png",
-    earnsPoints: false,
+    earnsPoints: true,
     tag: "AI / ML",
   },
   {
@@ -51,6 +51,14 @@ const games: Game[] = [
     image: "/game/algo-sorter-preview.svg",
     earnsPoints: true,
     tag: "Algorithms",
+  },
+  {
+    name: "Hex Guesser",
+    path: "/game/HexGuesser",
+    description: "Match hex codes to colors and earn points!",
+    image: "",
+    earnsPoints: true,
+    tag: "Web Dev",
   },
 ];
 

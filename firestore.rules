@@ -1,0 +1,217 @@
+rules_version = '2';
+
+// Firestore security rules for the HoCoHOC site.
+// Deploy with: npx firebase-tools deploy --only firestore:rules
+//
+// The quiz checker Cloud Function uses the Admin SDK, so these rules do not
+// apply to it.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function gamesPath(uid) {
+      return /databases/$(database)/documents/user-games/$(uid);
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(userPath(request.auth.uid))
+        && get(userPath(request.auth.uid)).data.get('admin', false) == true;
+    }
+
+    // HCPSS staff accounts (students are @inst.hcpss.org, which does not match).
+    function isTeacher() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches('.*@hcpss[.]org$');
+    }
+
+    function mySchool() {
+      return get(userPath(request.auth.uid)).data.get('school', '');
+    }
+
+    // ---------- game points ----------
+    // Every game award uses a fixed id and a fixed maximum, so the total a
+    // player can earn from games is limited. Keep these in step with
+    // src/app/services/gameService.ts and the game pages.
+    function validGameAward(gid, pts) {
+      return pts is int && pts > 0 && (
+        (gid.matches('bin-([1-9]|10)') && pts <= 7)
+        || (gid.matches('code-([1-9]|[1-9][0-9]|100)') && pts <= 8)
+        || (gid.matches('algo-sort-(easy|medium|hard)-([1-9]|1[0-9]|20)') && pts <= 8)
+        || (gid.matches('hex-guess-(easy|medium|hard)-([1-9]|1[0-9]|20)') && pts <= 7)
+        || (gid.matches('purrceptron-tier-(15|30|50)') && pts == int(gid.split('-')[2]))
+        || (gid.matches('flexibot-tier-(15|25|40)') && pts == int(gid.split('-')[2]))
+      );
+    }
+
+    function gamesBefore(uid) {
+      return exists(gamesPath(uid))
+        ? get(gamesPath(uid)).data.get('completedGames', {})
+        : {};
+    }
+
+    // The game id and points of the award being written in this same
+    // transaction (read from the user-games doc as it will be after the write).
+    function pendingGameId(uid) {
+      return getAfter(gamesPath(uid)).data.lastGameId;
+    }
+
+    function pendingPoints(uid) {
+      return getAfter(gamesPath(uid)).data.completedGames[pendingGameId(uid)].pointsEarned;
+    }
+
+    function isNewAward(uid) {
+      return !(pendingGameId(uid) in gamesBefore(uid));
+    }
+
+    // ---------- public content ----------
+
+    match /articles/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /sections/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /quizzes/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Quiz answers are only read by admins and the Cloud Function.
+    match /quiz-ans/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    match /daily-challenges/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /config/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- aggregates ----------
+
+    match /aggregate/stats {
+      allow read: if true;
+      allow update: if isAdmin()
+        // page view
+        || (request.resource.data.diff(resource.data).affectedKeys() == ['totalViews'].toSet()
+            && request.resource.data.totalViews == resource.data.totalViews + 1)
+        // reading time (at most 4 hours per write)
+        || (request.resource.data.diff(resource.data).affectedKeys() == ['totalHours'].toSet()
+            && request.resource.data.totalHours > resource.data.totalHours
+            && request.resource.data.totalHours <= resource.data.totalHours + 4)
+        // new sign-up
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys() == ['totalUsers'].toSet()
+            && request.resource.data.totalUsers == resource.data.totalUsers + 1);
+    }
+
+    match /aggregate/school-scores {
+      allow read: if true;
+      allow write: if isAdmin();
+      // A game award adds the same points to the player's own school.
+      allow update: if signedIn()
+        && mySchool() != ''
+        && request.resource.data.diff(resource.data).affectedKeys() == [mySchool()].toSet()
+        && request.resource.data[mySchool()] == resource.data.get(mySchool(), 0) + pendingPoints(request.auth.uid)
+        && isNewAward(request.auth.uid);
+    }
+
+    match /aggregate/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------- users ----------
+
+    match /users/{uid} {
+      allow get: if signedIn() && (
+        request.auth.uid == uid
+        || isAdmin()
+        || (isTeacher() && resource.data.school == mySchool())
+      );
+      allow list: if isAdmin()
+        || (isTeacher() && resource.data.school == mySchool());
+
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.admin == false
+        && request.resource.data.scores == {}
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'school', 'preferredLanguage',
+          'creationDate', 'scores', 'admin', 'articlesCompletedID', 'articlesStartedID'
+        ]);
+
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid && (
+          // profile settings and article progress
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['preferredLanguage', 'articlesStartedID', 'articlesCompletedID'])
+          // game award: only scores.games changes, by the pending award's points
+          || (request.resource.data.diff(resource.data).affectedKeys() == ['scores'].toSet()
+              && request.resource.data.scores.diff(resource.data.scores).affectedKeys() == ['games'].toSet()
+              && request.resource.data.scores.games == resource.data.scores.get('games', 0) + pendingPoints(uid)
+              && isNewAward(uid))
+        ));
+
+      allow delete: if isAdmin();
+
+      match /daily-completions/{challengeId} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create: if signedIn() && request.auth.uid == uid;
+        allow update, delete: if isAdmin();
+      }
+
+      match /meta/{docId} {
+        allow read, write: if signedIn() && (request.auth.uid == uid || isAdmin());
+      }
+    }
+
+    // ---------- game completions ----------
+
+    match /user-games/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Adds exactly one new completion, keeps totals in step, and requires
+      // users/{uid}.scores.games to go up by the same points in this write.
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && exists(userPath(uid))
+        && request.resource.data.keys().hasOnly(['completedGames', 'totalGamePoints', 'lastGameId'])
+        && request.resource.data.lastGameId is string
+        && request.resource.data.completedGames
+             .diff(gamesBefore(uid)).affectedKeys() == [request.resource.data.lastGameId].toSet()
+        && isNewAward(uid)
+        && request.resource.data.completedGames[request.resource.data.lastGameId].gameId
+             == request.resource.data.lastGameId
+        && validGameAward(request.resource.data.lastGameId, pendingPoints(uid))
+        && request.resource.data.totalGamePoints
+             == (resource == null ? 0 : resource.data.get('totalGamePoints', 0)) + pendingPoints(uid)
+        && getAfter(userPath(uid)).data.scores.get('games', 0)
+             == get(userPath(uid)).data.scores.get('games', 0) + pendingPoints(uid);
+
+      allow delete: if isAdmin();
+    }
+  }
+}

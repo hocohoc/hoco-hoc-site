@@ -118,11 +118,11 @@ export default function CatTrainerGame() {
       else if (accuracy >= 0.7) points = 15; // 70%+ accuracy
 
       if (points > 0) {
-        const gameId = `purrceptron-${Date.now()}`;
+        const gameId = `purrceptron-tier-${points}`;
         try {
-          await awardGamePoints(user.uid, gameId, "purrceptron", accuracy * 100, points);
+          const awarded = await awardGamePoints(user.uid, gameId, "purrceptron", accuracy * 100, points);
           setPointsAwarded(true);
-          setPointsEarned(points);
+          setPointsEarned(awarded ? points : 0);
         } catch {
           setStatus("Training completed, but points could not be saved. Check your connection and contact us if your score is missing.");
         }

@@ -1,4 +1,4 @@
-import { doc, getDoc, increment, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, increment, runTransaction } from "firebase/firestore";
 import { db } from "../firebase/config";
 
 export type GameType = "binary-decoder" | "purrceptron" | "flexibot" | "mindstorm" | "algo-sorter" | "hex-guesser";
@@ -145,7 +145,7 @@ const CODING_CHALLENGES: CodingChallenge[] = [
     { id: "code-84", code: 'nums = [1, 2, 3, 4, 5]\nprint(nums[::2])', output: "[1, 3, 5]", points: 8, difficulty: "hard" },
     { id: "code-85", code: 'matrix = [[1, 2], [3, 4]]\nprint([row[0] for row in matrix])', output: "[1, 3]", points: 8, difficulty: "hard" },
     { id: "code-86", code: 'def power(x, n=2):\n    return x ** n\nprint(power(3, 3))', output: "27", points: 8, difficulty: "hard" },
-    { id: "code-87", code: 'nums = [5, 3, 8, 1, 9]\nprint(nums[1:4])', output: "[2, 8, 1]", points: 8, difficulty: "hard" },
+    { id: "code-87", code: 'nums = [5, 3, 8, 1, 9]\nprint(nums[1:4])', output: "[3, 8, 1]", points: 8, difficulty: "hard" },
     { id: "code-88", code: 'text = "hello"\nresult = {c: text.count(c) for c in set(text)}\nprint(result["l"])', output: "2", points: 8, difficulty: "hard" },
     { id: "code-89", code: 'nums = [1, 2, 3]\nresult = sum(x ** 2 for x in nums)\nprint(result)', output: "14", points: 8, difficulty: "hard" },
     { id: "code-90", code: 'def check(x):\n    return x > 5\nprint(check(7))', output: "True", points: 8, difficulty: "hard" },
@@ -219,7 +219,7 @@ export async function checkBinaryAnswer(
     userId: string,
     challengeId: string,
     userAnswer: string
-): Promise<{ correct: boolean; pointsEarned: number; correctAnswer?: string }> {
+): Promise<{ correct: boolean; pointsEarned: number; correctAnswer?: string; saveFailed?: boolean }> {
     const challenge = BINARY_CHALLENGES.find((c) => c.id === challengeId);
     
     if (!challenge) {
@@ -251,63 +251,96 @@ export async function checkBinaryAnswer(
 
     if (correct) {
         // Award points
-        await awardGamePoints(
-            userId,
-            challengeId,
-            "binary-decoder",
-            challenge.points,
-            challenge.points
-        );
-        return { correct: true, pointsEarned: challenge.points };
+        try {
+            const awarded = await awardGamePoints(
+                userId,
+                challengeId,
+                "binary-decoder",
+                challenge.points,
+                challenge.points
+            );
+            return { correct: true, pointsEarned: awarded ? challenge.points : 0 };
+        } catch {
+            return { correct: true, pointsEarned: 0, saveFailed: true };
+        }
     }
 
     return { correct: false, pointsEarned: 0, correctAnswer: challenge.answer };
 }
 
-// Award points for any game completion
+// Highest round number per difficulty that can earn points in the
+// round-based games. Must match the limits in firestore.rules.
+export const MAX_SCORED_ROUNDS = 20;
+
+// Returns the first round id (prefix-1 ... prefix-MAX) the user has not
+// earned points for yet, or null once every scored round is used up.
+export function nextScoredRoundId(prefix: string, completed: Set<string>): string | null {
+    for (let i = 1; i <= MAX_SCORED_ROUNDS; i++) {
+        const id = `${prefix}-${i}`;
+        if (!completed.has(id)) return id;
+    }
+    return null;
+}
+
+// Award points for a game completion.
+// In one transaction this records the completion in user-games/{uid}, adds the
+// points to users/{uid}.scores.games and to the user's school total in
+// aggregate/school-scores. firestore.rules checks that all three agree.
+// Returns false (and writes nothing) if this gameId was already awarded.
 export async function awardGamePoints(
     userId: string,
     gameId: string,
     gameType: GameType,
     score: number,
     pointsToAward: number
-): Promise<void> {
+): Promise<boolean> {
+    const gameDocRef = doc(db, "user-games/" + userId);
+    const userDocRef = doc(db, "users/" + userId);
+    const schoolScoresRef = doc(db, "aggregate/school-scores");
+
     try {
-        const gameDocRef = doc(db, "user-games/" + userId);
-        const userDocRef = doc(db, "users/" + userId);
+        const awarded = await runTransaction(db, async (tx) => {
+            const [gameSnap, userSnap] = await Promise.all([
+                tx.get(gameDocRef),
+                tx.get(userDocRef),
+            ]);
 
-        const completion: GameCompletion = {
-            gameId,
-            completedAt: new Date(),
-            score,
-            pointsEarned: pointsToAward,
-        };
+            if (!userSnap.exists()) {
+                throw new Error("User profile not found");
+            }
+            if (gameSnap.exists() && gameSnap.data()?.completedGames?.[gameId]) {
+                return false;
+            }
 
-        // Check if document exists
-        const docSnap = await getDoc(gameDocRef);
-        
-        if (!docSnap.exists()) {
-            // Create new document
-            await setDoc(gameDocRef, {
-                completedGames: {
-                    [gameId]: completion,
+            const completion: GameCompletion = {
+                gameId,
+                completedAt: new Date(),
+                score,
+                pointsEarned: pointsToAward,
+            };
+
+            tx.set(
+                gameDocRef,
+                {
+                    completedGames: { [gameId]: completion },
+                    totalGamePoints: increment(pointsToAward),
+                    lastGameId: gameId,
                 },
-                totalGamePoints: pointsToAward,
-            });
-        } else {
-            // Update existing document
-            await updateDoc(gameDocRef, {
-                [`completedGames.${gameId}`]: completion,
-                totalGamePoints: increment(pointsToAward),
-            });
-        }
+                { merge: true }
+            );
+            tx.update(userDocRef, { "scores.games": increment(pointsToAward) });
 
-        // Also update user's scores under a "games" section
-        await updateDoc(userDocRef, {
-            ["scores.games"]: increment(pointsToAward),
+            const school = userSnap.data()?.school;
+            if (typeof school === "string" && school) {
+                tx.set(schoolScoresRef, { [school]: increment(pointsToAward) }, { merge: true });
+            }
+            return true;
         });
 
-        console.log(`Awarded ${pointsToAward} points to user ${userId} for ${gameType}`);
+        if (awarded) {
+            console.log(`Awarded ${pointsToAward} points to user ${userId} for ${gameType}`);
+        }
+        return awarded;
     } catch (err) {
         console.error("Error awarding game points:", err);
         throw err;
@@ -366,59 +399,12 @@ export async function getRandomCodingChallenge(
     return availableChallenges[Math.floor(Math.random() * availableChallenges.length)];
 }
 
-// Generate AI-based coding challenge using API route
-export async function generateAICodingChallenge(
-    language: "python" | "cpp" | "java" | "blockly" | "scratch",
-    difficulty: "easy" | "medium" | "hard" | "all" = "easy"
-): Promise<CodingChallenge> {
-    try {
-        const response = await fetch("/api/mindstorm", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ language, difficulty }),
-        });
-
-        if (!response.ok) {
-            throw new Error("Failed to generate challenge");
-        }
-
-        const challenge = await response.json();
-
-        const result: CodingChallenge = {
-            id: challenge.id,
-            code: challenge.code,
-            output: challenge.output,
-            points: challenge.points,
-            difficulty: challenge.difficulty,
-            language,
-            isAI: true,
-        };
-
-        return result;
-    } catch (error) {
-        console.error("Error generating AI challenge:", error);
-
-        // Fallback to pre-defined challenges if AI fails
-        const filtered =
-            CODING_CHALLENGES.filter((c) => c.difficulty === difficulty);
-        if (filtered.length > 0) {
-            return filtered[Math.floor(Math.random() * filtered.length)];
-        }
-
-        // If somehow none, fallback to any challenge
-        return CODING_CHALLENGES[Math.floor(Math.random() * CODING_CHALLENGES.length)];
-    }
-}
-
 // Check coding challenge answer and award points
-// NOTE: takes the full challenge object so it works for both static + AI challenges
 export async function checkCodingAnswer(
     userId: string,
     challenge: CodingChallenge,
     userAnswer: string
-): Promise<{ correct: boolean; pointsEarned: number; correctAnswer?: string }> {
+): Promise<{ correct: boolean; pointsEarned: number; correctAnswer?: string; saveFailed?: boolean }> {
     // For anonymous users, don't record or award points
     if (userId === "anonymous") {
         const correct = userAnswer === challenge.output;
@@ -443,14 +429,18 @@ export async function checkCodingAnswer(
     const correct = userAnswer === challenge.output;
 
     if (correct) {
-        await awardGamePoints(
-            userId,
-            challenge.id,
-            "mindstorm",
-            challenge.points,
-            challenge.points
-        );
-        return { correct: true, pointsEarned: challenge.points };
+        try {
+            const awarded = await awardGamePoints(
+                userId,
+                challenge.id,
+                "mindstorm",
+                challenge.points,
+                challenge.points
+            );
+            return { correct: true, pointsEarned: awarded ? challenge.points : 0 };
+        } catch {
+            return { correct: true, pointsEarned: 0, saveFailed: true };
+        }
     }
 
     return {

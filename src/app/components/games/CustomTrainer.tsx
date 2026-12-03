@@ -121,11 +121,11 @@ export default function FlexiBotGame() {
       else if (imageCount >= 5) points = 15; // 5+ images
 
       if (points > 0) {
-        const gameId = `flexibot-${Date.now()}`;
+        const gameId = `flexibot-tier-${points}`;
         try {
-          await awardGamePoints(user.uid, gameId, "flexibot", imageCount, points);
+          const awarded = await awardGamePoints(user.uid, gameId, "flexibot", imageCount, points);
           setPointsAwarded(true);
-          setPointsEarned(points);
+          setPointsEarned(awarded ? points : 0);
         } catch {
           setStatus("Training completed, but points could not be saved. Check your connection and contact us if your score is missing.");
         }
