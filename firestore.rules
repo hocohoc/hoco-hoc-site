@@ -50,8 +50,6 @@ service cloud.firestore {
         || (gid.matches('code-([1-9]|[1-9][0-9]|100)') && pts <= 8)
         || (gid.matches('algo-sort-(easy|medium|hard)-([1-9]|1[0-9]|20)') && pts <= 8)
         || (gid.matches('hex-guess-(easy|medium|hard)-([1-9]|1[0-9]|20)') && pts <= 7)
-        || (gid.matches('purrceptron-tier-(15|30|50)') && pts == int(gid.split('-')[2]))
-        || (gid.matches('flexibot-tier-(15|25|40)') && pts == int(gid.split('-')[2]))
       );
     }
 
