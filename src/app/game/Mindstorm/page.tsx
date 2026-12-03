@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useProfile } from "@/app/components/auth-provider/authProvider";
 import {
     checkCodingAnswer,
-    generateAICodingChallenge,
+    getRandomCodingChallenge,
     getGameStats,
     type CodingChallenge,
 } from "@/app/services/gameService";
@@ -51,41 +51,18 @@ export default function MindstormPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, difficulty, userLanguage]);
 
+    // The question bank is Python, so the game always shows Python.
     async function loadUserLanguage() {
-        if (!user) {
-            setUserLanguage("python"); // Default for anonymous
-            return;
-        }
-        const userData = await getUserData(user.uid);
-        const lang = userData?.preferredLanguage as SupportedLanguage | undefined;
-
-        if (
-            lang === "python" ||
-            lang === "cpp" ||
-            lang === "java" ||
-            lang === "blockly" ||
-            lang === "scratch"
-        ) {
-            setUserLanguage(lang);
-        } else {
-            setUserLanguage("python");
-        }
+        setUserLanguage("python");
     }
 
     async function loadNewChallenge() {
         if (!userLanguage) return;
 
         setLoading(true);
-        const selectedDifficulty =
-            difficulty === "all"
-                ? (["easy", "medium", "hard"][
-                      Math.floor(Math.random() * 3)
-                  ] as "easy" | "medium" | "hard")
-                : difficulty;
-
-        const newChallenge = await generateAICodingChallenge(
-            userLanguage,
-            selectedDifficulty
+        const newChallenge = await getRandomCodingChallenge(
+            user?.uid || "anonymous",
+            difficulty
         );
         setChallenge(newChallenge);
         setUserAnswer("");
@@ -132,7 +109,9 @@ export default function MindstormPage() {
 
         if (result.correct) {
             const pointsMsg = user
-                ? `Correct! You earned ${result.pointsEarned} points!`
+                ? (result.saveFailed
+                    ? "Correct! Your points could not be saved. Check your connection and try again."
+                    : `Correct! You earned ${result.pointsEarned} points!`)
                 : `Correct! (Sign in to earn ${challenge.points} points)`;
             setFeedback({
                 show: true,
@@ -267,6 +246,15 @@ export default function MindstormPage() {
                 </div>
 
                 {/* Challenge Display */}
+                {!challenge && !loading && (
+                    <div className="bg-gray-800 rounded-2xl p-8 sm:p-12 shadow-2xl text-center">
+                        <h2 className="text-3xl font-bold mb-4">Congratulations!</h2>
+                        <p className="text-xl text-gray-300">
+                            You&apos;ve completed every {difficulty === "all" ? "" : `${difficulty} `}challenge.
+                            {difficulty !== "all" && " Try another difficulty for more points."}
+                        </p>
+                    </div>
+                )}
                 {challenge && (
                     <div className="bg-gray-800 rounded-2xl p-4 sm:p-8 shadow-2xl">
                         <div className="mb-6">

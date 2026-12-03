@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useProfile } from "@/app/components/auth-provider/authProvider";
-import { awardGamePoints, getUserGameData } from "@/app/services/gameService";
+import { awardGamePoints, getUserGameData, nextScoredRoundId } from "@/app/services/gameService";
 import { getUserData } from "@/app/services/userService";
 
 interface ColorQuestion {
@@ -125,16 +125,18 @@ export default function HexGuesserPage() {
     setAnswered(true);
     setChosenAnswer(choice);
     const correct = choice === correctHex;
-    const gameId = `hex-guess-${difficulty}-${roundNum}`;
+    const gameId = nextScoredRoundId(`hex-guess-${difficulty}`, completedRounds);
     const pts = POINTS[difficulty];
 
     if (correct) {
       setStreak((s) => s + 1);
-      if (profile && !completedRounds.has(gameId)) {
+      if (profile && gameId) {
         try {
-          await awardGamePoints(profile.uid, gameId, "hex-guesser", 1, pts);
-          setTotalPoints((p) => p + pts);
-          setUserPoints((p) => p + pts);
+          const awarded = await awardGamePoints(profile.uid, gameId, "hex-guesser", 1, pts);
+          if (awarded) {
+            setTotalPoints((p) => p + pts);
+            setUserPoints((p) => p + pts);
+          }
           setCompletedRounds((prev) => new Set(prev).add(gameId));
         } catch { /* silent */ }
       }

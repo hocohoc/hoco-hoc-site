@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useProfile } from "@/app/components/auth-provider/authProvider";
-import { awardGamePoints, getGameStats, getUserGameData } from "@/app/services/gameService";
+import { awardGamePoints, getUserGameData, nextScoredRoundId } from "@/app/services/gameService";
 import { getUserData } from "@/app/services/userService";
 
 type Difficulty = "easy" | "medium" | "hard";
@@ -115,22 +115,26 @@ export default function AlgoSorterPage() {
   async function handleWin(finalSwaps: number) {
     const bonus = finalSwaps <= config.optimalSwaps ? config.points : Math.max(1, config.points - (finalSwaps - config.optimalSwaps));
     const earned = Math.max(1, bonus);
-    const gameId = `algo-sort-${difficulty}-${round}`;
+    const gameId = nextScoredRoundId(`algo-sort-${difficulty}`, completedRounds);
 
-    if (profile && !completedRounds.has(gameId)) {
+    if (profile && gameId) {
       try {
-        await awardGamePoints(profile.uid, gameId, "algo-sorter", finalSwaps, earned);
-        setTotalPoints((p) => p + earned);
-        setUserPoints((p) => p + earned);
+        const awarded = await awardGamePoints(profile.uid, gameId, "algo-sorter", finalSwaps, earned);
+        if (awarded) {
+          setTotalPoints((p) => p + earned);
+          setUserPoints((p) => p + earned);
+          setFeedback(`Sorted in ${finalSwaps} swaps! +${earned} points!`);
+        } else {
+          setFeedback(`Sorted in ${finalSwaps} swaps!`);
+        }
         setCompletedRounds((prev) => new Set(prev).add(gameId));
-        setFeedback(`Sorted in ${finalSwaps} swaps! +${earned} points!`);
       } catch {
         setFeedback(`Sorted in ${finalSwaps} swaps! (Error saving points)`);
       }
     } else if (!profile) {
       setFeedback(`Sorted in ${finalSwaps} swaps! Sign in to earn points.`);
     } else {
-      setFeedback(`Sorted in ${finalSwaps} swaps!`);
+      setFeedback(`Sorted in ${finalSwaps} swaps! You've earned all the points for ${difficulty} rounds.`);
     }
   }
 
