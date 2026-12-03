@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { ALL_BADGES, UserBadges, Badge, updateBadgesAndStreak, getUserBadges } from "@/app/services/badgeService"
-import { getUserDailyChallengeCompletions } from "@/app/services/dailyChallengeService"
 import { Profile } from "@/app/services/userService"
 import AchievementBadge from "@/app/components/achievement-badge/achievementBadge"
 
@@ -15,8 +14,7 @@ export default function BadgesDisplay({ profile }: Props) {
   const [newBadge, setNewBadge] = useState<Badge | null>(null)
 
   const checkBadges = useCallback(async () => {
-    const completions = await getUserDailyChallengeCompletions(profile.uid)
-    const result = await updateBadgesAndStreak(profile.uid, profile, completions.length)
+    const result = await updateBadgesAndStreak(profile.uid, profile)
     setBadges(result.badges)
     if (result.newBadges.length > 0) {
       setNewBadge(result.newBadges[0])
@@ -90,7 +88,7 @@ export default function BadgesDisplay({ profile }: Props) {
         </div>
 
         <p className="text-xs text-slate-500 font-mono mt-3">
-          {badges.earned.length}/{ALL_BADGES.length} unlocked
+          {ALL_BADGES.filter((b) => badges.earned.includes(b.id)).length}/{ALL_BADGES.length} unlocked
         </p>
       </div>
     </>
