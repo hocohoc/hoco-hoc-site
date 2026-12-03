@@ -61,7 +61,7 @@ export default function AboutUs() {
               </p>
               <p>
                 The students that gain the most points will earn certain prizes
-                such as iPads, headphones, or giftcards. Additionally, the
+                including one iPad and two pairs of AirPods. Additionally, the
                 winning school will gain a trophy for scoring the most points
                 during the event.
               </p>
