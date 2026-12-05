@@ -40,6 +40,13 @@ service cloud.firestore {
       return get(userPath(request.auth.uid)).data.get('school', '');
     }
 
+    // ---------- event status ----------
+    // Students can earn game points only while config/event.live is true.
+    // Admins flip this flag in the console when the event starts and ends.
+    function eventLive() {
+      return get(/databases/$(database)/documents/config/event).data.get('live', false) == true;
+    }
+
     // ---------- game points ----------
     // Every game award uses a fixed id and a fixed maximum, so the total a
     // player can earn from games is limited. Keep these in step with
@@ -123,6 +130,7 @@ service cloud.firestore {
       allow write: if isAdmin();
       // A game award adds the same points to the player's own school.
       allow update: if signedIn()
+        && eventLive()
         && mySchool() != ''
         && request.resource.data.diff(resource.data).affectedKeys() == [mySchool()].toSet()
         && request.resource.data[mySchool()] == resource.data.get(mySchool(), 0) + pendingPoints(request.auth.uid)
@@ -162,7 +170,8 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['preferredLanguage', 'articlesStartedID', 'articlesCompletedID'])
           // game award: only scores.games changes, by the pending award's points
-          || (request.resource.data.diff(resource.data).affectedKeys() == ['scores'].toSet()
+          || (eventLive()
+              && request.resource.data.diff(resource.data).affectedKeys() == ['scores'].toSet()
               && request.resource.data.scores.diff(resource.data.scores).affectedKeys() == ['games'].toSet()
               && request.resource.data.scores.games == resource.data.scores.get('games', 0) + pendingPoints(uid)
               && isNewAward(uid))
@@ -183,6 +192,7 @@ service cloud.firestore {
       // Adds exactly one new completion, keeps totals in step, and requires
       // users/{uid}.scores.games to go up by the same points in this write.
       allow create, update: if signedIn()
+        && eventLive()
         && request.auth.uid == uid
         && exists(userPath(uid))
         && request.resource.data.keys().hasOnly(['completedGames', 'totalGamePoints', 'lastGameId'])
