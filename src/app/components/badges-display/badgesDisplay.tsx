@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { ALL_BADGES, UserBadges, Badge, updateBadgesAndStreak, getUserBadges } from "@/app/services/badgeService"
-import { Profile } from "@/app/services/userService"
+import { Profile, getUserData } from "@/app/services/userService"
 import AchievementBadge from "@/app/components/achievement-badge/achievementBadge"
 
 type Props = {
@@ -12,6 +12,7 @@ type Props = {
 export default function BadgesDisplay({ profile }: Props) {
   const [badges, setBadges] = useState<UserBadges | null>(null)
   const [newBadge, setNewBadge] = useState<Badge | null>(null)
+  const [scores, setScores] = useState(profile.scores)
 
   const checkBadges = useCallback(async () => {
     const result = await updateBadgesAndStreak(profile.uid, profile)
@@ -24,6 +25,21 @@ export default function BadgesDisplay({ profile }: Props) {
   useEffect(() => {
     checkBadges()
   }, [checkBadges])
+
+  // Games save points straight to Firestore without updating the cached
+  // profile, so read the latest scores when the dashboard opens.
+  useEffect(() => {
+    let cancelled = false
+    setScores(profile.scores)
+    getUserData(profile.uid).then((latest) => {
+      if (!cancelled && latest) setScores(latest.scores)
+    })
+    return () => { cancelled = true }
+  }, [profile])
+
+  const totalPoints = Math.round(
+    Object.values(scores ?? {}).reduce((sum, score) => sum + (score || 0), 0)
+  )
 
   if (!badges) {
     return (
@@ -50,14 +66,22 @@ export default function BadgesDisplay({ profile }: Props) {
       <div className="bg-slate-800 rounded p-4">
         <div className="flex items-center gap-3 mb-3">
           <h2 className="text-lg font-bold flex-1">Achievements</h2>
-          <div className="flex items-center gap-1 text-sm font-mono">
-            <span className="text-amber-400">🔥</span>
-            <span className="text-slate-300">
-              {badges.currentStreak} day streak
-            </span>
-            {badges.longestStreak > badges.currentStreak && (
-              <span className="text-slate-500 text-xs">(best: {badges.longestStreak})</span>
-            )}
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-1 text-sm font-mono">
+              <span className="text-amber-400">🔥</span>
+              <span className="text-slate-300">
+                {badges.currentStreak} day streak
+              </span>
+              {badges.longestStreak > badges.currentStreak && (
+                <span className="text-slate-500 text-xs">(best: {badges.longestStreak})</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1 text-sm font-mono">
+              <span aria-hidden="true" className="text-amber-400">⭐</span>
+              <span className="text-slate-300">
+                {totalPoints.toLocaleString("en-US")} total {totalPoints === 1 ? "point" : "points"}
+              </span>
+            </div>
           </div>
         </div>
 
