@@ -43,7 +43,7 @@ export default function AboutSection() {
                 <div className="flex flex-col gap-8 md:gap-12 md:flex-row items-center md:space-x-4">
                     <div className="md:flex-1">
                         <h2 className="font-mono text-4xl md:text-5xl font-bold pb-4 md:pb-10 text-sky-300">Compete For Glory!</h2>
-                        <p className="font-sans mb-10  text-l text-slate-300 md:text-xl">We aim to provide aspiring computer scientists with an opportunity for skill development and friendly competition. When the 2026 event kicks off, all Howard County schools and corresponding points will be displayed on the leaderboard!</p>
+                        <p className="font-sans mb-10  text-l text-slate-300 md:text-xl">We aim to provide aspiring computer scientists with an opportunity for skill development and friendly competition. When the 2026 event kicks off, Howard County schools will be ranked on the leaderboard by points per student!</p>
                         <Link href={"/game"} className="btn-secondary font-mono text-lg">Play Games</Link>
                     </div>
 
