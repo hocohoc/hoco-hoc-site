@@ -31,10 +31,6 @@ export default function Faq() {
                 </div>
                 <div className="w-full md:w-1/2 flex flex-col">
                     <FaqQuestion
-                        question={"How are schools ranked?"}
-                        answer={`Schools are ranked by points per student: the school's total points divided by the number of students enrolled there. This keeps the competition fair for schools of every size.`}
-                    />
-                    <FaqQuestion
                         question={"Why should I learn about computer science?"}
                         answer={`Computer science helps nurture problem-solving skills, logic and creativity. Every student should have the opportunity to learn computer science, and through this event, you will get the chance to see what computer science is all about and its wide range of topics. By starting early in learning about computer science, students will have a foundation for success in any 21st-century career path.`}
                     />

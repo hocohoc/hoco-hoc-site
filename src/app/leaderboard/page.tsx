@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Leaderboard from "../components/leaderboard/leaderboard";
-import { School, getPointsPerStudent, getSchoolByID, onScoresChange } from "../services/schoolsService";
+import { School, getSchoolByID, onScoresChange } from "../services/schoolsService";
 
 export default function LeaderboardPage() {
     let [schools, setSchools] = useState<School[]>([])
@@ -24,7 +24,7 @@ export default function LeaderboardPage() {
 
     function sort(schools: School[]): School[] {
         return schools.filter(a => a.score > 0).sort((a, b) => {
-            return getPointsPerStudent(b) - getPointsPerStudent(a) || a.name.localeCompare(b.name)
+            return a.score == b.score ? (a.name > b.name ? 1 : -1) : (b.score - a.score)
         })
     }
 
@@ -34,7 +34,6 @@ export default function LeaderboardPage() {
         <div className="max-w-2xl w-full">
             <div className="bg-sky-800 p-4 rounded mb-2 border-2 border-sky-900">
                 <h1 className="font-mono text-2xl font-bold mb-2">School Leaderboard</h1>
-                <p className="text-sm text-slate-300 mb-2"> To be fair to schools of every size, schools are ranked by points per student: total points divided by the number of students enrolled at the school. </p>
                 <p className="text-sm text-slate-300"> Don&apos;t see your school? Schools that have zero points are not included on the leaderboard. </p>
             </div>
             {loading ? (
@@ -44,7 +43,7 @@ export default function LeaderboardPage() {
                     ))}
                 </div>
             ) : sort(schools).length > 0 ?
-                <Leaderboard perStudent schools={sort(schools)} className="w-full" />
+                <Leaderboard schools={sort(schools)} className="w-full" />
                 : <p className="p-2 bg-slate-800 rounded"> No schools have gained any points... </p>
             }
         </div>

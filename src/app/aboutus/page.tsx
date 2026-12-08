@@ -62,8 +62,8 @@ export default function AboutUs() {
               <p>
                 The students that gain the most points will earn certain prizes
                 including one iPad and two pairs of AirPods. Additionally, the
-                winning school will gain a trophy for earning the most points
-                per enrolled student during the event.
+                winning school will gain a trophy for scoring the most points
+                during the event.
               </p>
             </div>
           </div>

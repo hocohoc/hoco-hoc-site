@@ -5,9 +5,6 @@ import { Unsubscribe } from "firebase/auth"
 export type School = {
     id: string
     name: string
-    // Official HCPSS SY26-27 enrollment, used to rank schools by points per student.
-    // Source: https://www.hcpss.org/f/schools/official-enrollment-26-27.pdf
-    enrollment?: number
     score?: number
 }
 
@@ -18,180 +15,180 @@ type Scores = {
 const schools: School[] = [
     {
         id: "centennial",
-        name: "Centennial High School", enrollment: 1427,
+        name: "Centennial High School",
     },
     {
         id: "river-hill",
-        name: "River Hill High School", enrollment: 1281
+        name: "River Hill High School"
     },
     {
         id: "marriots",
-        name: "Marriotts Ridge High School", enrollment: 1747
+        name: "Marriotts Ridge High School"
     },
     {
         id: "atholton",
-        name: "Atholton High School", enrollment: 1487
+        name: "Atholton High School"
     },
     {
         id: "glenelg",
-        name: "Glenelg High School", enrollment: 1351
+        name: "Glenelg High School"
     },
     {
         id: "guilford",
-        name: "Guilford Park High School", enrollment: 1655
+        name: "Guilford Park High School"
     },
     {
         id: "hammond",
-        name: "Hammond High School", enrollment: 1211
+        name: "Hammond High School"
     },
     {
         id: "howard",
-        name: "Howard High School", enrollment: 1381
+        name: "Howard High School"
     },
     {
         id: "long-reach",
-        name: "Long Reach High School", enrollment: 1141
+        name: "Long Reach High School"
     },
     {
         id: "hebron",
-        name: "Mt. Hebron High School", enrollment: 1286
+        name: "Mt. Hebron High School"
     },
     {
         id: "oakland",
-        name: "Oakland Mills High School", enrollment: 1331,
+        name: "Oakland Mills High School",
     },
     {
         id: "resevoir",
-        name: "Reservoir High School", enrollment: 1417
+        name: "Reservoir High School"
     },
     {
         id: "wilde-lake",
-        name: "Wilde Lake High School", enrollment: 1195
+        name: "Wilde Lake High School"
     },
     //Middle Schools
     {
         id: "bbms",
-        name: "Bonnie Branch Middle School", enrollment: 688
+        name: "Bonnie Branch Middle School"
     },
     {
         id: "bmms",
-        name: "Burleigh Manor Middle School", enrollment: 783
+        name: "Burleigh Manor Middle School"
     },
     {
         id: "cms",
-        name: "Clarksville Middle School", enrollment: 693
+        name: "Clarksville Middle School"
     },
     {
         id: "dms",
-        name: "Dunloggin Middle School", enrollment: 581
+        name: "Dunloggin Middle School"
     },
     {
         id: "elms",
-        name: "Elkridge Landing Middle School", enrollment: 693
+        name: "Elkridge Landing Middle School"
     },
     {
         id: "emms",
-        name: "Ellicott Mills Middle School", enrollment: 687
+        name: "Ellicott Mills Middle School"
     },
     {
         id: "fqms",
-        name: "Folly Quarter Middle School", enrollment: 688
+        name: "Folly Quarter Middle School"
     },
     {
         id: "gwms",
-        name: "Glenwood Middle School", enrollment: 469
+        name: "Glenwood Middle School"
     },
     {
         id: "hms",
-        name: "Hammond Middle School", enrollment: 687
+        name: "Hammond Middle School"
     },
     {
         id: "hcms",
-        name: "Harper's Choice Middle School", enrollment: 400
+        name: "Harper's Choice Middle School"
     },
     {
         id: "lems",
-        name: "Lake Elkhorn Middle School", enrollment: 569
+        name: "Lake Elkhorn Middle School"
     },
     {
         id: "lkms",
-        name: "Lime Kiln Middle School", enrollment: 738
+        name: "Lime Kiln Middle School"
     },
     {
         id: "mwms",
-        name: "Mayfield Woods Middle School", enrollment: 697
+        name: "Mayfield Woods Middle School"
     },
     {
         id: "mvms",
-        name: "Mount View Middle School", enrollment: 837
+        name: "Mount View Middle School"
     },
     {
         id: "mhms",
-        name: "Murray Hill Middle School", enrollment: 589
+        name: "Murray Hill Middle School"
     },
     {
         id: "omms",
-        name: "Oakland Mills Middle School", enrollment: 418
+        name: "Oakland Mills Middle School"
     },
     {
         id: "pms",
-        name: "Patapsco Middle School", enrollment: 691
+        name: "Patapsco Middle School"
     },
     {
         id: "pvms",
-        name: "Patuxent Valley Middle School", enrollment: 760
+        name: "Patuxent Valley Middle School"
     },
     {
         id: "tvms",
-        name: "Thomas Viaduct Middle School", enrollment: 724
+        name: "Thomas Viaduct Middle School"
     },
     {
         id: "wlms",
-        name: "Wilde Lake Middle School", enrollment: 674
+        name: "Wilde Lake Middle School"
     },
-    { id: "aes", name: "Atholton Elementary School", enrollment: 460 },
-    { id: "bses", name: "Bellows Spring Elementary School", enrollment: 693 },
-    { id: "bbes", name: "Bollman Bridge Elementary School", enrollment: 706 },
-    { id: "bwes", name: "Bryant Woods Elementary School", enrollment: 246 },
-    { id: "bpes", name: "Bushy Park Elementary School", enrollment: 642 },
-    { id: "cles", name: "Centennial Lane Elementary School", enrollment: 698 },
-    { id: "ces", name: "Clarksville Elementary School", enrollment: 527 },
-    { id: "cces", name: "Clemens Crossing Elementary School", enrollment: 481 },
-    { id: "cres", name: "Cradlerock Elementary School", enrollment: 440 },
-    { id: "does", name: "Dayton Oaks Elementary School", enrollment: 666 },
-    { id: "dres", name: "Deep Run Elementary School", enrollment: 610 },
-    { id: "dles", name: "Ducketts Lane Elementary School", enrollment: 540 },
-    { id: "ees", name: "Elkridge Elementary School", enrollment: 733 },
-    { id: "fres", name: "Forest Ridge Elementary School", enrollment: 647 },
-    { id: "fes", name: "Fulton Elementary School", enrollment: 827 },
-    { id: "gces", name: "Gorman Crossing Elementary School", enrollment: 716 },
-    { id: "ges", name: "Guilford Elementary School", enrollment: 414 },
-    { id: "hes", name: "Hammond Elementary School", enrollment: 755 },
-    { id: "hhes", name: "Hanover Hills Elementary School", enrollment: 791 },
-    { id: "hses", name: "Hollifield Station Elementary School", enrollment: 570 },
-    { id: "ies", name: "Ilchester Elementary School", enrollment: 460 },
-    { id: "jhes", name: "Jeffers Hill Elementary School", enrollment: 378 },
-    { id: "lwes", name: "Laurel Woods Elementary School", enrollment: 597 },
-    { id: "les", name: "Lisbon Elementary School", enrollment: 452 },
-    { id: "lfes", name: "Longfellow Elementary School", enrollment: 452 },
-    { id: "mwes", name: "Manor Woods Elementary School", enrollment: 697 },
-    { id: "nfes", name: "Northfield Elementary School", enrollment: 702 },
-    { id: "ples", name: "Phelps Luck Elementary School", enrollment: 712 },
-    { id: "pres", name: "Pointers Run Elementary School", enrollment: 763 },
-    { id: "rbes", name: "Rockburn Elementary School", enrollment: 585 },
-    { id: "rbes2", name: "Running Brook Elementary School", enrollment: 455 },
-    { id: "sjles", name: "St. John's Lane Elementary School", enrollment: 591 },
-    { id: "sfes", name: "Stevens Forest Elementary School", enrollment: 313 },
-    { id: "tses", name: "Talbott Springs Elementary School", enrollment: 427 },
-    { id: "ses", name: "Swansfield Elementary School", enrollment: 662 },
-    { id: "thes", name: "Thunder Hill Elementary School", enrollment: 419 },
-    { id: "ves", name: "Veterans Elementary School", enrollment: 758 },
-    { id: "tres", name: "Triadelphia Ridge Elementary School", enrollment: 656 },
-    { id: "wles", name: "Waterloo Elementary School", enrollment: 576 },
-    { id: "wes", name: "Waverly Elementary School", enrollment: 802 },
-    { id: "wfes", name: "West Friendship Elementary School", enrollment: 347 },
-    { id: "woes", name: "Worthington Elementary School", enrollment: 370 },
-    { id: "homewood", name: "Homewood School", enrollment: 135 },
+    { id: "aes", name: "Atholton Elementary School" },
+    { id: "bses", name: "Bellows Spring Elementary School" },
+    { id: "bbes", name: "Bollman Bridge Elementary School" },
+    { id: "bwes", name: "Bryant Woods Elementary School" },
+    { id: "bpes", name: "Bushy Park Elementary School" },
+    { id: "cles", name: "Centennial Lane Elementary School" },
+    { id: "ces", name: "Clarksville Elementary School" },
+    { id: "cces", name: "Clemens Crossing Elementary School" },
+    { id: "cres", name: "Cradlerock Elementary School" },
+    { id: "does", name: "Dayton Oaks Elementary School" },
+    { id: "dres", name: "Deep Run Elementary School" },
+    { id: "dles", name: "Ducketts Lane Elementary School" },
+    { id: "ees", name: "Elkridge Elementary School" },
+    { id: "fres", name: "Forest Ridge Elementary School" },
+    { id: "fes", name: "Fulton Elementary School" },
+    { id: "gces", name: "Gorman Crossing Elementary School" },
+    { id: "ges", name: "Guilford Elementary School" },
+    { id: "hes", name: "Hammond Elementary School" },
+    { id: "hhes", name: "Hanover Hills Elementary School" },
+    { id: "hses", name: "Hollifield Station Elementary School" },
+    { id: "ies", name: "Ilchester Elementary School" },
+    { id: "jhes", name: "Jeffers Hill Elementary School" },
+    { id: "lwes", name: "Laurel Woods Elementary School" },
+    { id: "les", name: "Lisbon Elementary School" },
+    { id: "lfes", name: "Longfellow Elementary School" },
+    { id: "mwes", name: "Manor Woods Elementary School" },
+    { id: "nfes", name: "Northfield Elementary School" },
+    { id: "ples", name: "Phelps Luck Elementary School" },
+    { id: "pres", name: "Pointers Run Elementary School" },
+    { id: "rbes", name: "Rockburn Elementary School" },
+    { id: "rbes2", name: "Running Brook Elementary School" },
+    { id: "sjles", name: "St. John's Lane Elementary School" },
+    { id: "sfes", name: "Stevens Forest Elementary School" },
+    { id: "tses", name: "Talbott Springs Elementary School" },
+    { id: "ses", name: "Swansfield Elementary School" },
+    { id: "thes", name: "Thunder Hill Elementary School" },
+    { id: "ves", name: "Veterans Elementary School" },
+    { id: "tres", name: "Triadelphia Ridge Elementary School" },
+    { id: "wles", name: "Waterloo Elementary School" },
+    { id: "wes", name: "Waverly Elementary School" },
+    { id: "wfes", name: "West Friendship Elementary School" },
+    { id: "woes", name: "Worthington Elementary School" },
+    { id: "homewood", name: "Homewood School" },
 ]
 
 export function getAllSchools(): School[] {
@@ -200,10 +197,6 @@ export function getAllSchools(): School[] {
 
 export function getSchoolByID(id: string): School {
     return schools.find(school => school.id == id)
-}
-
-export function getPointsPerStudent(school: School): number {
-    return school.enrollment ? (school.score ?? 0) / school.enrollment : 0
 }
 
 export function onScoresChange(callback: (scores: Scores) => void): Unsubscribe {
