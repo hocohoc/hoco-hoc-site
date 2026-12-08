@@ -5,11 +5,18 @@ import { Unsubscribe } from "firebase/auth"
 export type School = {
     id: string
     name: string
-    // Official HCPSS SY26-27 enrollment, used to rank schools by points per student.
+    // Official HCPSS SY26-27 enrollment. Only used for points per student when
+    // there is no count of active students.
     // Source: https://www.hcpss.org/f/schools/official-enrollment-26-27.pdf
     enrollment?: number
     score?: number
+    // Number of students with at least one point
+    activeStudents?: number
 }
+
+// Schools need this many students with points to be ranked, so that one or two
+// high scorers can't win for a whole school.
+export const MIN_ACTIVE_STUDENTS = 5
 
 type Scores = {
     [id: string]: number
@@ -203,13 +210,26 @@ export function getSchoolByID(id: string): School {
 }
 
 export function getPointsPerStudent(school: School): number {
-    return school.enrollment ? (school.score ?? 0) / school.enrollment : 0
+    const students = school.activeStudents || school.enrollment
+    return students ? (school.score ?? 0) / students : 0
 }
 
 export function onScoresChange(callback: (scores: Scores) => void): Unsubscribe {
     let ref = doc(db, "aggregate/school-scores")
     return onSnapshot(ref, (scores) => {
         callback(scores.data() as Scores)
+    })
+}
+
+// Number of students with points at each school, kept up to date by the Cloud
+// Function in functions/index.js. Empty if it is missing or can't be read.
+export function onActiveStudentsChange(callback: (counts: Scores) => void): Unsubscribe {
+    let ref = doc(db, "aggregate/school-active-students")
+    return onSnapshot(ref, (counts) => {
+        callback((counts.data() ?? {}) as Scores)
+    }, (err) => {
+        console.error("Error fetching active student counts:", err)
+        callback({})
     })
 }
 

@@ -43,7 +43,7 @@ export default function Prizes() {
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">First prize supports the winning school&apos;s computer science department. The winning school is the one with the most points per enrolled student.</p>
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">First prize supports the winning school&apos;s computer science department. The winning school is the one with the most points per participating student.</p>
             <p className="mt-4 text-sm leading-relaxed text-slate-400">The winning school is also recognized with a banner on our website.</p>
           </div>
         </div>

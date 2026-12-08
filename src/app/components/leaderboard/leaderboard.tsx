@@ -4,7 +4,7 @@ import { useAutoAnimate } from '@formkit/auto-animate/react'
 type Props = {
     schools: School[]
     className?: string
-    // Show points per enrolled student, with the school's total underneath
+    // Show points per student with points, with the school's total underneath
     perStudent?: boolean
 }
 

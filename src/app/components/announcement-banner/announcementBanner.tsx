@@ -57,10 +57,10 @@ export default function AnnouncementBanner() {
             <strong>Why we changed it:</strong> to make it fairer. Ranking by total points gave bigger schools an advantage because they have more students to earn points. Now schools of every size have a fair chance.
           </p>
           <p className="mb-2">
-            <strong>How it works:</strong> a school&apos;s score is its total points divided by the number of students enrolled there. The school with the most points per student at the end of the event wins.
+            <strong>How it works:</strong> a school&apos;s score is its total points divided by the number of students there who have earned points. Students with zero points don&apos;t count, and a school needs at least 5 students with points to be ranked. The school with the most points per student at the end of the event wins.
           </p>
           <p className="mb-2">
-            You haven&apos;t lost any points, and your raffle entries work the same way as before. Every point you earn still helps your school!
+            You haven&apos;t lost any points, and your raffle entries work the same way as before.
           </p>
           <Link href="/leaderboard" className="font-bold underline hover:text-sky-200">See the leaderboard</Link>
         </div>

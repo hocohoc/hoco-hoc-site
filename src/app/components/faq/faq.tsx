@@ -32,7 +32,7 @@ export default function Faq() {
                 <div className="w-full md:w-1/2 flex flex-col">
                     <FaqQuestion
                         question={"How are schools ranked?"}
-                        answer={`Schools are ranked by points per student: the school's total points divided by the number of students enrolled there. This keeps the competition fair for schools of every size.`}
+                        answer={`Schools are ranked by points per student: the school's total points divided by the number of students there who have earned points. A school needs at least 5 students with points to be ranked. This keeps the competition fair for schools of every size.`}
                     />
                     <FaqQuestion
                         question={"Why should I learn about computer science?"}
