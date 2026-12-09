@@ -78,11 +78,13 @@ export default function Read() {
         return () => {
             if (enterTime) {
                 const now = new Date()
-                const delta = now.getTime() - enterTime.getTime();
-                console.log("Time spent (s): " + (delta / 1000))
-                incrementHoursServed(delta / 1000).then(() => {
+                // firestore.rules accepts at most 4 hours per write
+                const seconds = Math.min((now.getTime() - enterTime.getTime()) / 1000, 4 * 60 * 60);
+                if (seconds <= 0) return;
+                console.log("Time spent (s): " + seconds)
+                incrementHoursServed(seconds).then(() => {
                     console.log("Incremented hours served by " +
-                        (delta / 1000) + "seconds")
+                        seconds + "seconds")
                 }).catch(err => {
                     console.log("Failed to increment hours served!")
                     console.log(err)
@@ -268,10 +270,11 @@ export default function Read() {
         <div className="max-w-3xl w-full h-full p-4 flex flex-col gap-2">
             {profile && (
                 (!loadingQuiz && quiz) ? <QuizPrompt quiz={quiz} onSumbit={handleQuizSubmit} working={quizCheckWorking} completed={progress == "complete"} wrongAns={wrongAns} /> :
-                    (!loadingQuiz && progress != "complete") ? <button className="btn-primary font-mono w-full" type="button" onClick={() => markArticleComplete(true)}>Mark Article Completed</button> : ""
+                    (article && !article.quiz && progress != "complete") ? <button className="btn-primary font-mono w-full" type="button" onClick={() => markArticleComplete(true)}>Mark Article Completed</button> :
+                    (article?.quiz && !loadingQuiz && !quiz) ? <p className="font-mono text-slate-400">The quiz for this article could not be loaded. Reload the page to try again.</p> : ""
             )}
             {
-                !loadingQuiz && !quiz && progress == "complete" ? <div className="flex flex-col gap-2">
+                article && !article.quiz && progress == "complete" ? <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-center p-3 border-2 border-emerald-400 rounded bg-emerald-400/30 font-mono gap-2 font-bold text-lg" role="status" aria-live="polite">
                         <CheckCircleIcon height={10} width={15} className="h-7 w-7 text-emerald-300" />
                         <p className="text-2xl">Complete</p>

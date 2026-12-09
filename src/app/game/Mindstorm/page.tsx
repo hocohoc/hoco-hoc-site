@@ -110,7 +110,7 @@ export default function MindstormPage() {
         if (result.correct) {
             const pointsMsg = user
                 ? (result.saveFailed
-                    ? "Correct! Your points could not be saved. Check your connection and try again."
+                    ? "Correct! Your points could not be saved. Points are only awarded while the event is live."
                     : `Correct! You earned ${result.pointsEarned} points!`)
                 : `Correct! (Sign in to earn ${challenge.points} points)`;
             setFeedback({
@@ -125,7 +125,7 @@ export default function MindstormPage() {
             setFeedback({
                 show: true,
                 correct: false,
-                message: `Incorrect. The output is "${challenge.output}". Try again!`,
+                message: "Incorrect. Try again, or skip to the next challenge.",
             });
         }
         setLoading(false);

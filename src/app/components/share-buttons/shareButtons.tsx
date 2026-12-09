@@ -24,7 +24,7 @@ export default function ShareButtons({ text, className }: Props) {
         </svg>
       </a>
       <a
-        href={`https://www.facebook.com/sharer/sharer.php?quote=${encoded}`}
+        href={`https://www.facebook.com/sharer/sharer.php?u=${url}&quote=${encoded}`}
         target="_blank"
         rel="noopener noreferrer"
         className="p-2 rounded-full bg-slate-800 hover:bg-slate-700 transition-colors"

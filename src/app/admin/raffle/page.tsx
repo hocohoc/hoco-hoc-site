@@ -6,9 +6,9 @@ import {
     getRaffleEntries,
     rollRaffle,
     getRaffleResults,
+    getWinnerContacts,
     initializeRaffle,
     resetRaffle,
-    Prize,
     DEFAULT_PRIZES,
 } from "@/app/services/raffleService";
 import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
@@ -50,8 +50,20 @@ export default function AdminRafflePage() {
         queryFn: getRaffleResults,
     });
 
+    // Results only store first names; admins read full names and emails
+    // from the users collection.
+    const winnerUids = (results ?? []).map((r) => r.winnerUid);
+    const { data: contacts } = useQuery({
+        queryKey: ["raffle-winner-contacts", winnerUids],
+        queryFn: () => getWinnerContacts(winnerUids),
+        enabled: winnerUids.length > 0,
+    });
+
+    // Keep the prizes saved on /admin/prizes; defaults only when none exist.
+    const prizePool = config?.prizes?.length ? config.prizes : DEFAULT_PRIZES;
+
     const initMutation = useMutation({
-        mutationFn: () => initializeRaffle(DEFAULT_PRIZES),
+        mutationFn: () => initializeRaffle(prizePool),
         onSuccess: () => {
             setSuccessMsg("Raffle initialized successfully!");
             setErrorMsg("");
@@ -78,7 +90,7 @@ export default function AdminRafflePage() {
     });
 
     const resetMutation = useMutation({
-        mutationFn: () => resetRaffle(DEFAULT_PRIZES),
+        mutationFn: () => resetRaffle(prizePool),
         onSuccess: () => {
             setSuccessMsg("Raffle reset successfully!");
             setErrorMsg("");
@@ -132,7 +144,7 @@ export default function AdminRafflePage() {
                     <div className="border-2 border-slate-700 rounded p-4 bg-slate-800">
                         <h2 className="font-bold text-lg mb-3">Prize Pool</h2>
                         <div className="grid grid-cols-1 gap-2">
-                            {DEFAULT_PRIZES.map((prize) => (
+                            {prizePool.map((prize) => (
                                 <div
                                     key={prize.id}
                                     className="bg-slate-700 p-2 rounded flex justify-between items-center"
@@ -285,7 +297,7 @@ export default function AdminRafflePage() {
                                 </div>
                             ) : (
                                 <p className="text-slate-400">
-                                    No entries yet. Users need 100+ points.
+                                    No entries yet. Users need at least 10 points.
                                 </p>
                             )}
                         </div>
@@ -300,17 +312,17 @@ export default function AdminRafflePage() {
                             <div className="space-y-3">
                                 {results.map((result, idx) => (
                                     <div
-                                        key={idx}
+                                        key={result.drawId ?? idx}
                                         className="bg-slate-700 p-3 rounded border-l-4 border-yellow-400"
                                     >
                                         <p className="font-bold text-yellow-300">
                                             {result.prizeName}
                                         </p>
                                         <p className="text-lg font-semibold">
-                                            {result.winnerName}
+                                            {contacts?.[result.winnerUid]?.displayName ?? result.winnerName}
                                         </p>
                                         <p className="text-sm text-slate-300">
-                                            {result.winnerEmail}
+                                            {contacts?.[result.winnerUid]?.email ?? result.winnerEmail ?? result.winnerUid}
                                         </p>
                                         <p className="text-xs text-slate-400 mt-1">
                                             {result.timestamp

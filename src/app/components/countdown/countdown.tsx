@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 
-const EVENT_START = new Date("2026-12-08T00:00:00-05:00")
-const EVENT_END = new Date("2026-12-15T23:59:59-05:00")
+const EVENT_START = new Date("2026-12-07T00:00:00-05:00")
+const EVENT_END = new Date("2026-12-11T23:59:59-05:00")
 
 type TimeLeft = { days: number; hours: number; minutes: number; seconds: number }
 

@@ -39,11 +39,11 @@ export default function AdminSectionEditPage() {
     }, [params])
 
     function handleSave(section: Section) {
-        createSection(section).then(() => {
+        createSection(section, editing).then(() => {
             alert("Section successfully updated/created!")
             router.back()
         }).catch(err => {
-            alert("An error occured, see the console!")
+            alert("An error occured: " + (err instanceof Error ? err.message : "see the console!"))
             console.log(err)
         })
     }

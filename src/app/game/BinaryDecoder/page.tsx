@@ -73,7 +73,7 @@ export default function BinaryDecoderPage() {
         if (result.correct) {
             const pointsMsg = user 
                 ? (result.saveFailed
-                    ? "Correct! Your points could not be saved. Check your connection and try again."
+                    ? "Correct! Your points could not be saved. Points are only awarded while the event is live."
                     : `Correct! You earned ${result.pointsEarned} points!`)
                 : `Correct! (Sign in to earn ${challenge.points} points)`;
             setFeedback({
@@ -87,7 +87,7 @@ export default function BinaryDecoderPage() {
             setFeedback({
                 show: true,
                 correct: false,
-                message: "Incorrect. Check each byte using the ASCII table, then try again or choose Next Challenge."
+                message: "Incorrect. Add up the place values of each 1 bit, then try again or choose Next Challenge."
             });
 
         }
@@ -193,7 +193,7 @@ export default function BinaryDecoderPage() {
                     {/* Conversion Guide */}
                     <div className="bg-gray-800 border border-gray-600 p-5 rounded">
                         <h3 className="font-semibold text-xl text-cyan-400 mb-4">Position Values</h3>
-                        <div tabIndex={0} role="region" aria-label="ASCII reference table; scroll with arrow keys" className="overflow-x-auto">
+                        <div tabIndex={0} role="region" aria-label="Binary place values table; scroll with arrow keys" className="overflow-x-auto">
                             <table className="w-full text-center font-mono">
                                 <thead>
                                     <tr className="text-yellow-300 text-3xl font-bold">
@@ -304,14 +304,14 @@ export default function BinaryDecoderPage() {
                     </div>
 
                     <div className="space-y-4">
-                        <label htmlFor="binary-answer" className="block">Decoded message</label>
+                        <label htmlFor="binary-answer" className="block">Decimal value</label>
                         <input
                             id="binary-answer"
                             type="text"
                             value={userAnswer}
                             onChange={(e) => setUserAnswer(e.target.value)}
                             onKeyPress={(e) => e.key === "Enter" && handleSubmit()}
-                            placeholder="Enter decoded message..."
+                            placeholder="Enter the decimal number..."
                             className="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-lg focus:outline-none focus:border-indigo-500 text-white placeholder-gray-500"
                             readOnly={loading || feedback.correct}
                         />
@@ -342,14 +342,17 @@ export default function BinaryDecoderPage() {
                     {/* Hint Section */}
                     <div className="mt-6 p-4 bg-blue-900 bg-opacity-30 rounded-lg border border-blue-700">
                         <p className="text-sm text-gray-300">
-                            <span className="font-semibold text-blue-400">Hint:</span> Each group of 8 binary digits represents one character. Convert each byte to its ASCII character.
+                            <span className="font-semibold text-blue-400">Hint:</span> Each 1 bit adds its place value (128, 64, 32, 16, 8, 4, 2, 1). Add them up to get the decimal number.
                         </p>
                     </div>
                 </div>
             ) : (
                 <div className="bg-gray-900 border border-gray-700 rounded-lg p-12 text-center">
                     <h2 className="text-3xl font-bold mb-4">Congratulations!</h2>
-                    <p className="text-xl text-gray-300 mb-2">You&apos;ve completed all binary challenges!</p>
+                    <p className="text-xl text-gray-300 mb-2">
+                        You&apos;ve completed all {difficulty === "all" ? "" : `${difficulty} `}binary challenges!
+                        {difficulty !== "all" && " Try another difficulty for more points."}
+                    </p>
                     <p className="text-gray-400">Check back later for more challenges.</p>
                     <div className="mt-6 p-4 bg-yellow-900 bg-opacity-30 rounded-lg inline-block">
                         <p className="text-yellow-400 font-bold text-2xl">{stats.totalPoints} Total Points</p>
@@ -361,9 +364,9 @@ export default function BinaryDecoderPage() {
             <div className="bg-gray-900 border border-gray-700 rounded-lg p-6">
                 <h3 className="text-2xl font-semibold mb-4">How to Play</h3>
                 <ul className="space-y-2 text-gray-300">
-                    <li>• Each challenge shows a binary message (groups of 0s and 1s)</li>
-                    <li>• Convert each 8-digit binary number to its ASCII character</li>
-                    <li>• Type the decoded message and submit your answer</li>
+                    <li>• Each challenge shows an 8-digit binary number (0s and 1s)</li>
+                    <li>• Convert it to a decimal number using the place values</li>
+                    <li>• Type the decimal number and submit your answer</li>
                     <li>• Earn points for each correct answer!</li>
                     <li>• Difficulty levels: <span className="text-green-400">Easy</span>, <span className="text-yellow-400">Medium</span>, <span className="text-red-400">Hard</span></li>
                 </ul>

@@ -6,10 +6,8 @@ import {
     updateDoc,
     Timestamp,
     getDoc,
-    arrayUnion
 } from "firebase/firestore";
-import { signInAnonymously } from "firebase/auth";
-import { db, auth } from "../firebase/config";
+import { db } from "../firebase/config";
 import { getAllSchools } from "./schoolsService";
 
 export type Prize = {
@@ -24,23 +22,33 @@ export type RaffleEntry = {
     uid: string;
     displayName: string;
     email: string;
+    school?: string;
     points: number;
     entries: number; // points / 10
 };
 
+// aggregate/raffle is publicly readable, so a result holds only what the
+// winners page shows: the winner's first name and school. Admins look up the
+// full name and email from users/{uid} (see getWinnerContacts).
 export type RaffleResult = {
+    drawId?: string; // unique per draw; missing on results saved before it was added
     prizeId: string;
     prizeName: string;
     winnerUid: string;
-    winnerName: string;
-    winnerEmail: string;
+    winnerName: string; // first name only (older results may hold the full name)
+    winnerSchool?: string; // school id
+    winnerEmail?: string; // only on results saved before this was removed
     timestamp: Timestamp;
 };
 
 export type PublicRaffleWinner = RaffleResult & {
-    winnerSchool?: string;
     prizeTier?: Prize["tier"];
 };
+
+export function firstNameOf(name?: string): string {
+    const [first] = (name ?? "").trim().split(/\s+/);
+    return first || "Winner";
+}
 
 export type RaffleConfig = {
     pointsPerEntry: number;
@@ -135,6 +143,7 @@ export async function getRaffleEntries(): Promise<RaffleEntry[]> {
                 uid: doc.id,
                 displayName: data.displayName || "Unknown",
                 email: data.email || "",
+                school: typeof data.school === "string" ? data.school : undefined,
                 points: totalPoints,
                 entries,
             };
@@ -164,37 +173,41 @@ export async function rollRaffle(): Promise<RaffleResult[]> {
         throw new Error("No raffle entries available");
     }
 
+    // Each winner can win only once, so earlier results' winners are out too.
+    const previousWinners = new Set((config.results || []).map((r) => r.winnerUid));
+    let remaining = pool.filter((entry) => !previousWinners.has(entry.uid));
+    if (remaining.length === 0) {
+        throw new Error("No raffle entries available");
+    }
+
+    const drawnAt = Timestamp.now();
+    const batchId = Math.random().toString(36).slice(2, 10);
+
     // For each prize, randomly select a winner from the pool
     for (const prize of config.prizes) {
-        for (let i = 0; i < prize.quantity; i++) {
-            // Random selection
-            const winnerIndex = Math.floor(Math.random() * pool.length);
-            const winner = pool[winnerIndex];
+        for (let i = 0; i < prize.quantity && remaining.length > 0; i++) {
+            const winner = remaining[Math.floor(Math.random() * remaining.length)];
 
-            const result: RaffleResult = {
+            results.push({
+                drawId: `${batchId}-${results.length}`,
                 prizeId: prize.id,
                 prizeName: prize.name,
                 winnerUid: winner.uid,
-                winnerName: winner.displayName,
-                winnerEmail: winner.email,
-                timestamp: Timestamp.now(),
-            };
+                winnerName: firstNameOf(winner.displayName),
+                ...(winner.school ? { winnerSchool: winner.school } : {}),
+                timestamp: drawnAt,
+            });
 
-            results.push(result);
-
-            // Remove winner from pool after selection (no duplicates)
-            pool.splice(winnerIndex, 1);
-
-            if (pool.length === 0) break;
+            // Remove every ticket the winner holds, so nobody wins twice
+            remaining = remaining.filter((entry) => entry.uid !== winner.uid);
         }
-
-        if (pool.length === 0) break;
     }
 
-    // Save results to Firebase
+    // Save results to Firebase. Write the whole array: arrayUnion would drop
+    // results that compare equal.
     if (results.length > 0) {
         await updateDoc(doc(db, RAFFLE_DOC), {
-            results: arrayUnion(...results),
+            results: [...(config.results || []), ...results],
             active: false,
         });
     }
@@ -208,43 +221,50 @@ export async function getRaffleResults(): Promise<RaffleResult[]> {
     return config?.results || [];
 }
 
+// Public: reads only aggregate/raffle (world-readable), never users/{uid}.
+// Returns first names only, without emails.
 export async function getPublicRaffleWinners(): Promise<PublicRaffleWinner[]> {
-    await ensureAnonymousAccess();
-    const [results, config] = await Promise.all([
-        getRaffleResults(),
-        getRaffleConfig(),
-    ]);
+    const config = await getRaffleConfig();
+    const results = config?.results || [];
 
     if (results.length === 0) {
         return [];
     }
 
-    const uniqueWinnerIds = Array.from(
-        new Set(results.map((result) => result.winnerUid).filter(Boolean))
-    );
-
-    const schoolEntries = await Promise.all(
-        uniqueWinnerIds.map(async (uid) => {
-            try {
-                const snap = await getDoc(doc(db, "users/" + uid));
-                const school = snap.exists() ? (snap.data()?.school as string | undefined) : undefined;
-                return [uid, school] as const;
-            } catch {
-                return [uid, undefined] as const;
-            }
-        })
-    );
-
-    const schoolMap = new Map(schoolEntries);
     const prizeTierMap = new Map(
         (config?.prizes ?? DEFAULT_PRIZES).map((prize) => [prize.id, prize.tier])
     );
 
     return results.map((result) => ({
-        ...result,
-        winnerSchool: resolveSchoolName(schoolMap.get(result.winnerUid)),
+        drawId: result.drawId,
+        prizeId: result.prizeId,
+        prizeName: result.prizeName,
+        winnerUid: result.winnerUid,
+        winnerName: firstNameOf(result.winnerName),
+        winnerSchool: resolveSchoolName(result.winnerSchool),
+        timestamp: result.timestamp,
         prizeTier: prizeTierMap.get(result.prizeId) ?? "minor",
     }));
+}
+
+// Admin only (rules allow admins to read users/{uid}): full name and email of
+// each winner, for contacting them.
+export async function getWinnerContacts(
+    uids: string[]
+): Promise<Record<string, { displayName?: string; email?: string }>> {
+    const unique = Array.from(new Set(uids.filter(Boolean)));
+    const entries = await Promise.all(
+        unique.map(async (uid) => {
+            try {
+                const snap = await getDoc(doc(db, "users/" + uid));
+                const data = snap.exists() ? snap.data() : undefined;
+                return [uid, { displayName: data?.displayName, email: data?.email }] as const;
+            } catch {
+                return [uid, {}] as const;
+            }
+        })
+    );
+    return Object.fromEntries(entries);
 }
 
 export async function saveRafflePrizes(prizes: Prize[]): Promise<void> {
@@ -265,20 +285,6 @@ export async function saveRafflePrizes(prizes: Prize[]): Promise<void> {
     }
 
     await updateDoc(ref, { prizes: normalized });
-}
-
-async function ensureAnonymousAccess() {
-    if (typeof window === "undefined") {
-        return;
-    }
-    if (auth.currentUser) {
-        return;
-    }
-    try {
-        await signInAnonymously(auth);
-    } catch (err) {
-        console.warn("Unable to sign in anonymously for public raffle access", err);
-    }
 }
 
 // Reset raffle

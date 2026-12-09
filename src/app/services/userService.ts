@@ -42,10 +42,22 @@ const ALLOWED_EXCEPTIONS = new Set([
 // -------------------------
 // SIGN-IN HANDLER
 // -------------------------
-export async function signInOrRegister(): Promise<User> {
+// Callers don't handle errors, so report them here and resolve to null.
+export async function signInOrRegister(): Promise<User | null> {
     console.log("Signing in...");
-    let user = await signInWithGoogle();
-    return user;
+    try {
+        return await signInWithGoogle();
+    } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+            return null;
+        }
+        console.error("Sign-in failed:", err);
+        alert(err instanceof Error && !code
+            ? err.message
+            : "Sign-in failed. Check your connection and try again.");
+        return null;
+    }
 }
 
 export async function logout() {
@@ -101,9 +113,15 @@ export async function createUserProfile(
     await setDoc(doc(db, "users/" + profile.uid), profile);
     console.log("Profile created!");
 
-    await updateDoc(doc(db, "aggregate/stats"), {
-        totalUsers: increment(1)
-    });
+    // The sign-up counter is cosmetic: don't fail registration if it can't update,
+    // since the profile above is already saved.
+    try {
+        await updateDoc(doc(db, "aggregate/stats"), {
+            totalUsers: increment(1)
+        });
+    } catch (err) {
+        console.error("Couldn't increment sign-up count:", err);
+    }
 
     return profile;
 }

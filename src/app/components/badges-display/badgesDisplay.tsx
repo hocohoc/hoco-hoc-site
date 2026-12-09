@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useEffect, useState } from "react"
 import { ALL_BADGES, UserBadges, Badge, updateBadgesAndStreak, getUserBadges } from "@/app/services/badgeService"
 import { Profile, getUserData } from "@/app/services/userService"
 import AchievementBadge from "@/app/components/achievement-badge/achievementBadge"
@@ -14,26 +14,26 @@ export default function BadgesDisplay({ profile }: Props) {
   const [newBadge, setNewBadge] = useState<Badge | null>(null)
   const [scores, setScores] = useState(profile.scores)
 
-  const checkBadges = useCallback(async () => {
-    const result = await updateBadgesAndStreak(profile.uid, profile)
-    setBadges(result.badges)
-    if (result.newBadges.length > 0) {
-      setNewBadge(result.newBadges[0])
-    }
-  }, [profile])
-
-  useEffect(() => {
-    checkBadges()
-  }, [checkBadges])
-
   // Games save points straight to Firestore without updating the cached
-  // profile, so read the latest scores when the dashboard opens.
+  // profile, so read the latest scores when the dashboard opens and check
+  // badges against them (falling back to the cached profile).
   useEffect(() => {
     let cancelled = false
     setScores(profile.scores)
-    getUserData(profile.uid).then((latest) => {
-      if (!cancelled && latest) setScores(latest.scores)
-    })
+    getUserData(profile.uid)
+      .catch(() => null)
+      .then(async (latest) => {
+        if (cancelled) return
+        const fresh = latest ? { ...profile, scores: latest.scores ?? {} } : profile
+        if (latest) setScores(fresh.scores)
+        const result = await updateBadgesAndStreak(profile.uid, fresh)
+        if (cancelled) return
+        setBadges(result.badges)
+        if (result.newBadges.length > 0) {
+          setNewBadge(result.newBadges[0])
+        }
+      })
+      .catch((err) => console.error("Error updating badges:", err))
     return () => { cancelled = true }
   }, [profile])
 

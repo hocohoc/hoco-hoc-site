@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { dracula as theme } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
@@ -15,6 +15,12 @@ type Props = {
 export default function MultiCodeView(props: Props) {
     let [idx, setIdx] = useState(props.selected ? findIndex() : 0);
     const groupId = useId();
+
+    // The profile (and its preferred language) often loads after the article.
+    useEffect(() => {
+        if (props.selected) setIdx(findIndex());
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [props.selected]);
 
     function findIndex() {
         const i = props.langs.indexOf(props.selected)

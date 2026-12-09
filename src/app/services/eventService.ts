@@ -10,6 +10,10 @@ export type EventStatus = {
 export function onEventStatusChange(callback: (eventStatus: EventStatus) => void): Unsubscribe {
   const ref = doc(db, "config/event")
   return onSnapshot(ref, (status) => {
-    callback(status.data() as EventStatus)
+    const data = status.data()
+    callback({
+      live: data?.live === true,
+      statusMessage: typeof data?.statusMessage === "string" ? data.statusMessage : "",
+    })
   })
 }

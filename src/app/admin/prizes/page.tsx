@@ -257,7 +257,7 @@ export default function AdminPrizesPage() {
                                 </thead>
                                 <tbody>
                                     {winners.map((winner) => (
-                                        <tr key={`${winner.prizeId}-${winner.winnerUid}`} className="border-t border-slate-800">
+                                        <tr key={winner.drawId ?? `${winner.prizeId}-${winner.winnerUid}-${winner.timestamp.toMillis()}`} className="border-t border-slate-800">
                                             <td className="px-4 py-2 font-mono text-xs text-slate-400">
                                                 {winner.prizeTier === "major" ? "Major" : "Minor"}
                                             </td>

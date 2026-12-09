@@ -1,16 +1,28 @@
 "use client"
+import { useEffect, useState } from "react"
 import { useProfile } from "../components/auth-provider/authProvider"
 import ProfileDashboard from "../components/dashboard/dashboard"
 import ShareButtons from "../components/share-buttons/shareButtons"
-import { signInOrRegister } from "../services/userService"
+import { getUserData, signInOrRegister } from "../services/userService"
 import Link from "next/link"
 
 export default function Dashboard() {
   const profile = useProfile()
+  const [scores, setScores] = useState(profile?.scores)
 
-  const totalPoints = profile
-    ? Object.values(profile.scores).reduce((sum, v) => sum + (v || 0), 0)
-    : 0
+  // The cached profile misses game points, so use the latest saved scores.
+  useEffect(() => {
+    let cancelled = false
+    setScores(profile?.scores)
+    if (profile) {
+      getUserData(profile.uid)
+        .then((latest) => { if (!cancelled && latest) setScores(latest.scores) })
+        .catch(() => {})
+    }
+    return () => { cancelled = true }
+  }, [profile])
+
+  const totalPoints = Object.values(scores ?? {}).reduce((sum, v) => sum + (v || 0), 0)
 
   return <div className="w-full h-full">
     {profile ?

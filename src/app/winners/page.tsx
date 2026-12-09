@@ -60,12 +60,12 @@ export default function WinnersPage() {
     <div className="bg-black min-h-screen text-white flex flex-col items-center p-4">
       <div className="w-full max-w-4xl space-y-6 pt-4">
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-lg">
-          <p className="text-xs uppercase tracking-[0.4em] text-sky-400 font-mono">2025 Awards</p>
+          <p className="text-xs uppercase tracking-[0.4em] text-sky-400 font-mono">2026 Awards</p>
           <h1 className="mt-4 text-4xl md:text-5xl font-mono font-bold text-sky-200">
             Raffle Prize Winners
           </h1>
           <p className="mt-6 text-lg text-slate-200 leading-relaxed">
-            Each raffle prize is awarded randomly based on article completion points. We only publish first names and school names for privacy. Congratulations to this year&apos;s winners!
+            Each raffle prize is awarded randomly based on points from articles and games. We only publish first names and school names for privacy. Congratulations to this year&apos;s winners!
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/" className="btn-primary px-6 py-2 font-semibold">
@@ -120,7 +120,7 @@ export default function WinnersPage() {
                   <div className="grid gap-6 md:grid-cols-2">
                     {majorWinners.map((winner) => (
                       <article
-                        key={`${winner.prizeId}-${winner.winnerUid}-${winner.timestamp.toMillis()}`}
+                        key={winner.drawId ?? `${winner.prizeId}-${winner.winnerUid}-${winner.timestamp.toMillis()}`}
                         className="rounded-2xl border-2 border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-slate-950 to-black p-6 shadow-xl shadow-amber-900/20 hover:shadow-amber-900/40 transition-shadow"
                       >
                         <p className="text-sm uppercase tracking-[0.4em] text-amber-400 font-mono font-semibold">Major Prize</p>
@@ -149,7 +149,7 @@ export default function WinnersPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     {minorWinners.map((winner) => (
                       <article
-                        key={`${winner.prizeId}-${winner.winnerUid}-${winner.timestamp.toMillis()}`}
+                        key={winner.drawId ?? `${winner.prizeId}-${winner.winnerUid}-${winner.timestamp.toMillis()}`}
                         className="rounded-xl border border-sky-700/50 bg-slate-950/60 backdrop-blur-sm p-5 shadow-lg shadow-sky-900/20 hover:shadow-sky-900/40 transition-shadow hover:border-sky-600/70"
                       >
                         <p className="text-xs uppercase tracking-[0.3em] text-sky-400 font-mono font-semibold">Prize Winner</p>

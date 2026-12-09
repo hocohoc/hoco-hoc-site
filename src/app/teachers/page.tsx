@@ -66,7 +66,17 @@ export default function TeachersPage() {
 
   // --- Auth + load users ---
   useEffect(() => {
+    // The students listener is attached inside the async auth callback, whose
+    // return value Firebase ignores, so keep it here to stop it ourselves.
+    let unsubStudents: (() => void) | null = null;
+    const stopStudents = () => {
+      unsubStudents?.();
+      unsubStudents = null;
+    };
+
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
+      stopStudents();
+      setStudents([]);
       setLoading(true);
       setError(null);
       setUnauthorized(false);
@@ -82,6 +92,9 @@ export default function TeachersPage() {
       try {
         const userRef = doc(db, "users", user.uid);
         const snap = await getDoc(userRef);
+
+        // Signed out or switched accounts while loading
+        if (auth.currentUser?.uid !== user.uid) return;
 
         if (!snap.exists()) {
           setError("No Firestore user document found for this account.");
@@ -126,7 +139,7 @@ export default function TeachersPage() {
             where("school", "==", data.school)
           );
 
-          const unsubStudents = onSnapshot(
+          unsubStudents = onSnapshot(
             q,
             (snapshot) => {
               const docs: Student[] = [];
@@ -148,15 +161,12 @@ export default function TeachersPage() {
               setLoading(false);
             }
           );
-
-          return () => {
-            unsubStudents();
-          };
+          return;
         }
 
         // Admin: can see ALL schools / students
         const q = collection(db, "users");
-        const unsubStudents = onSnapshot(
+        unsubStudents = onSnapshot(
           q,
           (snapshot) => {
             const docs: Student[] = [];
@@ -178,10 +188,6 @@ export default function TeachersPage() {
             setLoading(false);
           }
         );
-
-        return () => {
-          unsubStudents();
-        };
       } catch (err: any) {
         console.error(err);
         setError(err.message ?? "Failed to load teacher info.");
@@ -189,7 +195,10 @@ export default function TeachersPage() {
       }
     });
 
-    return () => unsubAuth();
+    return () => {
+      unsubAuth();
+      stopStudents();
+    };
   }, []);
 
   // --- Scores per school (for currently selected school) ---
@@ -200,7 +209,7 @@ export default function TeachersPage() {
     }
 
     const unsub = onScoresChange((scores) => {
-      setSchoolTotalScore(scores[selectedSchoolId] ?? 0);
+      setSchoolTotalScore(scores?.[selectedSchoolId] ?? 0);
     });
 
     return () => unsub();
@@ -401,7 +410,7 @@ export default function TeachersPage() {
           <p className="text-sm text-gray-300">
             Total points for this school:{" "}
             <span className="font-semibold text-white">
-              {schoolTotalScore}
+              {Math.round(schoolTotalScore)}
             </span>
           </p>
         )}
@@ -475,7 +484,7 @@ export default function TeachersPage() {
                     </td>
                     <td className="px-3 py-2">{s.email}</td>
                     <td className="px-3 py-2 text-right font-medium">
-                      {totalScore(s.scores)}
+                      {Math.round(totalScore(s.scores))}
                     </td>
                     <td className="px-3 py-2 text-right">
                       {s.articlesCompletedID?.length ?? 0}

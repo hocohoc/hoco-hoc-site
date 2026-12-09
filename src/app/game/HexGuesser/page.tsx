@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useProfile } from "@/app/components/auth-provider/authProvider";
 import { awardGamePoints, getUserGameData, nextScoredRoundId } from "@/app/services/gameService";
@@ -83,7 +83,14 @@ export default function HexGuesserPage() {
   const [totalPoints, setTotalPoints] = useState(0);
   const [userPoints, setUserPoints] = useState(0);
   const [roundNum, setRoundNum] = useState(0);
-  const [completedRounds, setCompletedRounds] = useState<Set<string>>(new Set());
+  // What happened to the points for the current round's correct answer.
+  const [award, setAward] = useState<"pending" | "awarded" | "no-more-rounds" | "failed" | null>(null);
+  // Round ids already awarded (from the database) and ids with an award in
+  // flight, so two quick answers never claim the same round id.
+  const completedRounds = useRef<Set<string>>(new Set());
+  const pendingRounds = useRef<Set<string>>(new Set());
+  const roundsLoaded = useRef<Promise<void>>(Promise.resolve());
+  const roundRef = useRef(0);
 
   const newRound = useCallback(() => {
     const hex = generateColor(difficulty);
@@ -93,6 +100,8 @@ export default function HexGuesserPage() {
     setOptions(allOptions);
     setAnswered(false);
     setChosenAnswer(null);
+    setAward(null);
+    roundRef.current += 1;
     setRoundNum((r) => r + 1);
   }, [difficulty, mode]);
 
@@ -102,7 +111,7 @@ export default function HexGuesserPage() {
 
   useEffect(() => {
     loadUserPoints();
-    loadCompletedRounds();
+    roundsLoaded.current = loadCompletedRounds();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
@@ -113,11 +122,10 @@ export default function HexGuesserPage() {
   }
 
   async function loadCompletedRounds() {
+    completedRounds.current = new Set();
     if (!profile) return;
     const gameData = await getUserGameData(profile.uid);
-    if (gameData?.completedGames) {
-      setCompletedRounds(new Set(Object.keys(gameData.completedGames)));
-    }
+    completedRounds.current = new Set(Object.keys(gameData?.completedGames || {}));
   }
 
   async function handleAnswer(choice: string) {
@@ -125,20 +133,47 @@ export default function HexGuesserPage() {
     setAnswered(true);
     setChosenAnswer(choice);
     const correct = choice === correctHex;
-    const gameId = nextScoredRoundId(`hex-guess-${difficulty}`, completedRounds);
     const pts = POINTS[difficulty];
+    const round = roundRef.current;
+    // Only update the message if the player is still on this round.
+    const report = (outcome: "awarded" | "no-more-rounds" | "failed") => {
+      if (roundRef.current === round) setAward(outcome);
+    };
 
     if (correct) {
       setStreak((s) => s + 1);
-      if (profile && gameId) {
+      if (profile) {
+        setAward("pending");
+        await roundsLoaded.current;
         try {
-          const awarded = await awardGamePoints(profile.uid, gameId, "hex-guesser", 1, pts);
-          if (awarded) {
-            setTotalPoints((p) => p + pts);
-            setUserPoints((p) => p + pts);
+          // Claim the next free round id; if another tab already used it, move on.
+          for (;;) {
+            const gameId = nextScoredRoundId(
+              `hex-guess-${difficulty}`,
+              new Set(Array.from(completedRounds.current).concat(Array.from(pendingRounds.current)))
+            );
+            if (!gameId) {
+              report("no-more-rounds");
+              return;
+            }
+            pendingRounds.current.add(gameId);
+            let awarded: boolean;
+            try {
+              awarded = await awardGamePoints(profile.uid, gameId, "hex-guesser", 1, pts);
+            } finally {
+              pendingRounds.current.delete(gameId);
+            }
+            completedRounds.current.add(gameId);
+            if (awarded) {
+              setTotalPoints((p) => p + pts);
+              setUserPoints((p) => p + pts);
+              report("awarded");
+              return;
+            }
           }
-          setCompletedRounds((prev) => new Set(prev).add(gameId));
-        } catch { /* silent */ }
+        } catch {
+          report("failed");
+        }
       }
     } else {
       setStreak(0);
@@ -288,7 +323,15 @@ export default function HexGuesserPage() {
                   : "bg-red-900/50 border border-red-500 text-red-200"
               }`}>
                 {chosenAnswer === correctHex
-                  ? (profile ? `Correct! Round worth ${POINTS[difficulty]} points.` : "Correct! Sign in to earn points.")
+                  ? (!profile
+                    ? "Correct! Sign in to earn points."
+                    : award === "awarded"
+                      ? `Correct! +${POINTS[difficulty]} points!`
+                      : award === "no-more-rounds"
+                        ? `Correct! You've earned all the points for ${difficulty} rounds.`
+                        : award === "failed"
+                          ? "Correct! Your points could not be saved. Points are only awarded while the event is live."
+                          : "Correct! Saving your points...")
                   : `Wrong! The answer was ${correctHex}`}
               </div>
             )}

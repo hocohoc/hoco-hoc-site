@@ -41,7 +41,8 @@ export default function Articles() {
                 description: section.description,
                 articles: [] as Article[]
             }
-            sectionObj.articles = section.articles.map(article => articles.find(a => a.id == article.id)).sort(
+            // Skip references to articles that no longer exist.
+            sectionObj.articles = section.articles.map(article => articles.find(a => a.id == article.id)).filter(Boolean).sort(
                 (a, b) => a.index - b.index
             )
             hydrated.push(sectionObj)
@@ -67,7 +68,7 @@ export default function Articles() {
         return {
             points: profile && profile.scores[section.id] ? profile.scores[section.id] : 0,
             total: totalPoints,
-            percent: profile && profile.scores[section.id] ? profile.scores[section.id] / totalPoints : 0
+            percent: profile && profile.scores[section.id] && totalPoints > 0 ? Math.min(1, profile.scores[section.id] / totalPoints) : 0
         } as { points: number, total: number, percent: number }
     }
 
@@ -83,7 +84,7 @@ export default function Articles() {
         return {
             points: totalScore,
             total: totalPts,
-            percent: totalPts > 0 ? totalScore / totalPts : 0
+            percent: totalPts > 0 ? Math.min(1, totalScore / totalPts) : 0
         } as { points: number, total: number, percent: number }
     }
 
