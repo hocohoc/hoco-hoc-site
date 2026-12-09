@@ -17,10 +17,10 @@ export default function SectionProgressCard(props: Props) {
   }
 
   function percentComplete(): number {
-    return (possibleSectionPoints() == 0 || !props.points) ? 0 : Math.round(props.points * 100 / possibleSectionPoints())
+    return (possibleSectionPoints() == 0 || !props.points) ? 0 : Math.min(100, Math.round(props.points * 100 / possibleSectionPoints()))
   }
 
-  const isComplete = percentComplete() === 100
+  const isComplete = percentComplete() >= 100
 
   return <div className={`rounded p-4 flex flex-col ${isComplete ? "bg-emerald-900/30 border border-emerald-500/40" : "bg-slate-800"} ${props.className || ""}`}>
     <div className="flex items-center gap-2">

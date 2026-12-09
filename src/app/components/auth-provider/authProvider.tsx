@@ -63,7 +63,8 @@ export default function AuthProvider(props: Props) {
                             setProfileContext(
                                 { ...profileContext, profile: prof }
                             )
-                        } else {
+                        } else if (auth.currentUser?.uid === user.uid) {
+                            // Skip if the user signed out meanwhile (e.g. a blocked non-school account).
                             if (!registrationDismissed.current) setShowRegisterModal(true)
                         }
                     }).catch(err => {

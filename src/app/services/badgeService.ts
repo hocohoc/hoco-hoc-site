@@ -115,13 +115,16 @@ export async function updateBadgesAndStreak(
   const ref = doc(db, `users/${uid}/meta`, "badges")
   const existing = await getUserBadges(uid)
 
-  const today = new Date().toISOString().split("T")[0]
+  // Local calendar dates (YYYY-MM-DD), so a streak follows the student's own days.
+  const localDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+  const today = localDate(new Date())
   let { currentStreak, longestStreak, lastActiveDate } = existing
 
   if (lastActiveDate !== today) {
     const yesterday = new Date()
     yesterday.setDate(yesterday.getDate() - 1)
-    const yesterdayStr = yesterday.toISOString().split("T")[0]
+    const yesterdayStr = localDate(yesterday)
 
     if (lastActiveDate === yesterdayStr) {
       currentStreak += 1
