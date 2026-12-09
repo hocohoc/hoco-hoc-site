@@ -174,13 +174,29 @@ export async function getSection(sectionId: string): Promise<Section> {
     return { id: sectionDoc.id, ...sectionData } as Section
 }
 
+// An article's own `quiz.points` can be stale (older article saves wrote it
+// from the editor's copy), while the section's `points` map is written together
+// with the quiz docs the checker awards from. Show the section's value so the
+// listed points and caps match what a quiz actually awards.
+function withAwardedQuizPoints(article: Article, section?: Partial<Section>): Article {
+    const awarded = section?.points?.[article.id]
+    if (!article.quiz || typeof awarded !== "number" || awarded <= 0) return article
+    return { ...article, quiz: { ...article.quiz, points: awarded } }
+}
+
 export async function getAllArticles(): Promise<Article[]> {
-    const articlesRef = collection(db, "articles")
-    const articles = await getDocs(articlesRef)
+    const [articles, sections] = await Promise.all([
+        getDocs(collection(db, "articles")),
+        getDocs(collection(db, "sections"))
+    ])
+    const sectionsById = new Map(sections.docs.map(s => [s.id, s.data() as Partial<Section>]))
 
-    let result = [];
+    let result: Article[] = [];
 
-    articles.forEach(article => result.push({ id: article.id, ...article.data() }))
+    articles.forEach(article => {
+        const data = { id: article.id, ...article.data() } as Article
+        result.push(withAwardedQuizPoints(data, sectionsById.get(data.sectionID)))
+    })
 
     return result;
 }
@@ -190,6 +206,10 @@ export async function getArticleFromID(articleId: string): Promise<Article> {
     const articleDoc = await getDoc(doc(db, "articles/" + articleId))
     if (articleDoc.data()) {
         let article: Article = { id: articleDoc.id, ...articleDoc.data() } as Article
+        if (article.quiz && article.sectionID) {
+            const sectionDoc = await getDoc(doc(db, "sections/" + article.sectionID))
+            article = withAwardedQuizPoints(article, sectionDoc.data() as Partial<Section> | undefined)
+        }
         return article;
     } else {
         throw new Error("Article not found!")
