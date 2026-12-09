@@ -318,7 +318,7 @@ export default function CodingChallengesPage() {
         setFeedback({ type: "correct", points: result.pointsEarned });
         setStreak((s) => s + 1);
         refreshStats();
-      } else if (result.pointsEarned === 0 && result.correctAnswer && userAnswer.trim() === challenge.output) {
+      } else if (result.pointsEarned === 0 && result.correctAnswer && userAnswer.trim() === challenge.output.trim()) {
         // They got it right but already completed it
         setFeedback({ type: "already-done", points: 0 });
       } else {
@@ -332,12 +332,12 @@ export default function CodingChallengesPage() {
     } catch (err) {
       console.error("Submit error:", err);
       // Fallback: check answer client-side so the user always gets feedback
-      const correct = userAnswer.trim() === challenge.output;
+      const correct = userAnswer.trim() === challenge.output.trim();
       if (correct) {
         setFeedback({ type: "correct", points: 0 });
         setStreak((s) => s + 1);
       } else {
-        setFeedback({ type: "wrong", points: 0, correctAnswer: challenge.output });
+        setFeedback({ type: "wrong", points: 0 });
         setStreak(0);
       }
     }
@@ -369,21 +369,23 @@ export default function CodingChallengesPage() {
 
       if (allPassed) {
         completedWriteIds.current.add(writeChallenge.id);
-        // Award points via game service if logged in
+        // Award points via game service if logged in. Only claim points the
+        // database actually accepted.
+        let awarded = false;
         if (userId !== "anonymous") {
           try {
             const { awardGamePoints } = await import("../services/gameService");
-            await awardGamePoints(userId, writeChallenge.id, "mindstorm", writeChallenge.points, writeChallenge.points);
-            refreshStats();
+            awarded = await awardGamePoints(userId, writeChallenge.id, "mindstorm", writeChallenge.points, writeChallenge.points);
+            if (awarded) refreshStats();
           } catch {
-            // ignore if already completed in DB
+            awarded = false;
           }
         }
         setWriteFeedback({
           type: "pass",
           message: `All ${results.length} test cases passed!`,
           results,
-          points: userId === "anonymous" ? 0 : writeChallenge.points,
+          points: awarded ? writeChallenge.points : 0,
         });
       } else {
         const passCount = results.filter((r) => r.pass).length;
@@ -713,7 +715,7 @@ export default function CodingChallengesPage() {
                           <div>
                             <p className="font-mono font-bold text-red-300 mb-1">Not quite!</p>
                             <p className="text-xs text-red-300 font-mono mb-3">
-                              The correct answer was: <code className="bg-red-900/30 px-1.5 py-0.5 rounded text-red-200">{feedback.correctAnswer}</code>
+                              Trace through the code again, or try the next challenge.
                             </p>
                             <button onClick={loadChallenge} className="font-mono text-sm font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 px-5 py-2 rounded-lg transition-colors">
                               Next Challenge
@@ -1020,25 +1022,28 @@ export default function CodingChallengesPage() {
 }
 
 // ---- Lightweight Python runner via Pyodide in a sandboxed iframe ----
-let pyodideResolve: ((value: (code: string, input: string) => Promise<string>) => void) | null = null;
-let pyodideRunner: ((code: string, input: string) => Promise<string>) | null = null;
+type PythonRunner = (code: string, input: string) => Promise<string>;
 
-function getPyodideRunner(): Promise<(code: string, input: string) => Promise<string>> {
-  if (pyodideRunner) return Promise.resolve(pyodideRunner);
+const PYODIDE_LOAD_TIMEOUT_MS = 30000;
+const PYTHON_RUN_TIMEOUT_MS = 5000;
 
-  return new Promise((resolve) => {
-    if (pyodideResolve) {
-      // already loading
-      const interval = setInterval(() => {
-        if (pyodideRunner) {
-          clearInterval(interval);
-          resolve(pyodideRunner);
-        }
-      }, 100);
-      return;
-    }
-    pyodideResolve = resolve;
+// One shared loader. It is cleared when Pyodide fails to load or a run times
+// out (the iframe is then stuck running the old code), so the next run starts
+// a fresh iframe.
+let pyodideLoader: Promise<PythonRunner> | null = null;
 
+function getPyodideRunner(): Promise<PythonRunner> {
+  if (!pyodideLoader) {
+    pyodideLoader = createPyodideRunner();
+    pyodideLoader.catch(() => {
+      pyodideLoader = null;
+    });
+  }
+  return pyodideLoader;
+}
+
+function createPyodideRunner(): Promise<PythonRunner> {
+  return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.style.display = "none";
     iframe.sandbox.add("allow-scripts");
@@ -1047,8 +1052,12 @@ function getPyodideRunner(): Promise<(code: string, input: string) => Promise<st
       <script>
         let pyodide;
         async function init() {
-          pyodide = await loadPyodide();
-          parent.postMessage({ type: 'pyodide-ready' }, '*');
+          try {
+            pyodide = await loadPyodide();
+            parent.postMessage({ type: 'pyodide-ready' }, '*');
+          } catch (err) {
+            parent.postMessage({ type: 'pyodide-failed', value: String(err && err.message || err) }, '*');
+          }
         }
         init();
         window.addEventListener('message', async (e) => {
@@ -1064,27 +1073,52 @@ function getPyodideRunner(): Promise<(code: string, input: string) => Promise<st
         });
       <\/script></body></html>
     `;
-    document.body.appendChild(iframe);
 
     const pending = new Map<string, { resolve: (v: string) => void; reject: (e: Error) => void }>();
+    let ready = false;
 
-    window.addEventListener("message", (e) => {
-      if (e.data.type === "pyodide-ready") {
-        const runner = (code: string, input: string): Promise<string> => {
+    function teardown(reason: Error) {
+      window.removeEventListener("message", onMessage);
+      clearTimeout(loadTimer);
+      iframe.remove();
+      pending.forEach((p) => p.reject(reason));
+      pending.clear();
+      pyodideLoader = null;
+    }
+
+    const loadTimer = setTimeout(() => {
+      const err = new Error("The Python runner could not load. Check your connection (or your network may block cdn.jsdelivr.net) and try again.");
+      teardown(err);
+      reject(err);
+    }, PYODIDE_LOAD_TIMEOUT_MS);
+
+    function onMessage(e: MessageEvent) {
+      if (e.source !== iframe.contentWindow) return;
+      if (e.data.type === "pyodide-failed" && !ready) {
+        const err = new Error("The Python runner could not load. Check your connection and try again.");
+        teardown(err);
+        reject(err);
+        return;
+      }
+      if (e.data.type === "pyodide-ready" && !ready) {
+        ready = true;
+        clearTimeout(loadTimer);
+        const runner: PythonRunner = (code, input) => {
           return new Promise((res, rej) => {
             const id = Math.random().toString(36).slice(2);
             pending.set(id, { resolve: res, reject: rej });
             iframe.contentWindow?.postMessage({ type: "run", code, input, id }, "*");
             setTimeout(() => {
               if (pending.has(id)) {
-                pending.delete(id);
-                rej(new Error("Execution timed out (5s)"));
+                // The iframe is still busy with this code (e.g. an infinite
+                // loop), so throw it away; the next run loads a new one.
+                teardown(new Error("Execution timed out (5s)"));
               }
-            }, 5000);
+            }, PYTHON_RUN_TIMEOUT_MS);
           });
         };
-        pyodideRunner = runner;
         resolve(runner);
+        return;
       }
       if (e.data.type === "result" || e.data.type === "error") {
         const p = pending.get(e.data.id);
@@ -1094,7 +1128,10 @@ function getPyodideRunner(): Promise<(code: string, input: string) => Promise<st
           else p.reject(new Error(e.data.value));
         }
       }
-    });
+    }
+
+    window.addEventListener("message", onMessage);
+    document.body.appendChild(iframe);
   });
 }
 

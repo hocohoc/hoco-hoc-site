@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useProfile } from "@/app/components/auth-provider/authProvider";
 import { awardGamePoints, getUserGameData, nextScoredRoundId } from "@/app/services/gameService";
@@ -48,7 +48,11 @@ export default function AlgoSorterPage() {
   const [totalPoints, setTotalPoints] = useState(0);
   const [userPoints, setUserPoints] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [completedRounds, setCompletedRounds] = useState<Set<string>>(new Set());
+  // Round ids already awarded (from the database) and ids with an award in
+  // flight, so two quick wins never claim the same round id.
+  const completedRounds = useRef<Set<string>>(new Set());
+  const pendingRounds = useRef<Set<string>>(new Set());
+  const roundsLoaded = useRef<Promise<void>>(Promise.resolve());
 
   const config = DIFFICULTY_CONFIG[difficulty];
 
@@ -68,7 +72,7 @@ export default function AlgoSorterPage() {
 
   useEffect(() => {
     loadUserPoints();
-    loadCompletedRounds();
+    roundsLoaded.current = loadCompletedRounds();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
@@ -82,11 +86,10 @@ export default function AlgoSorterPage() {
   }
 
   async function loadCompletedRounds() {
+    completedRounds.current = new Set();
     if (!profile) return;
     const gameData = await getUserGameData(profile.uid);
-    if (gameData?.completedGames) {
-      setCompletedRounds(new Set(Object.keys(gameData.completedGames)));
-    }
+    completedRounds.current = new Set(Object.keys(gameData?.completedGames || {}));
   }
 
   function handleTap(index: number) {
@@ -115,26 +118,40 @@ export default function AlgoSorterPage() {
   async function handleWin(finalSwaps: number) {
     const bonus = finalSwaps <= config.optimalSwaps ? config.points : Math.max(1, config.points - (finalSwaps - config.optimalSwaps));
     const earned = Math.max(1, bonus);
-    const gameId = nextScoredRoundId(`algo-sort-${difficulty}`, completedRounds);
+    if (!profile) {
+      setFeedback(`Sorted in ${finalSwaps} swaps! Sign in to earn points.`);
+      return;
+    }
 
-    if (profile && gameId) {
-      try {
-        const awarded = await awardGamePoints(profile.uid, gameId, "algo-sorter", finalSwaps, earned);
+    await roundsLoaded.current;
+    try {
+      // Claim the next free round id; if another tab already used it, move on.
+      for (;;) {
+        const gameId = nextScoredRoundId(
+          `algo-sort-${difficulty}`,
+          new Set(Array.from(completedRounds.current).concat(Array.from(pendingRounds.current)))
+        );
+        if (!gameId) {
+          setFeedback(`Sorted in ${finalSwaps} swaps! You've earned all the points for ${difficulty} rounds.`);
+          return;
+        }
+        pendingRounds.current.add(gameId);
+        let awarded: boolean;
+        try {
+          awarded = await awardGamePoints(profile.uid, gameId, "algo-sorter", finalSwaps, earned);
+        } finally {
+          pendingRounds.current.delete(gameId);
+        }
+        completedRounds.current.add(gameId);
         if (awarded) {
           setTotalPoints((p) => p + earned);
           setUserPoints((p) => p + earned);
           setFeedback(`Sorted in ${finalSwaps} swaps! +${earned} points!`);
-        } else {
-          setFeedback(`Sorted in ${finalSwaps} swaps!`);
+          return;
         }
-        setCompletedRounds((prev) => new Set(prev).add(gameId));
-      } catch {
-        setFeedback(`Sorted in ${finalSwaps} swaps! (Error saving points)`);
       }
-    } else if (!profile) {
-      setFeedback(`Sorted in ${finalSwaps} swaps! Sign in to earn points.`);
-    } else {
-      setFeedback(`Sorted in ${finalSwaps} swaps! You've earned all the points for ${difficulty} rounds.`);
+    } catch {
+      setFeedback(`Sorted in ${finalSwaps} swaps! Your points could not be saved. Points are only awarded while the event is live.`);
     }
   }
 

@@ -399,6 +399,12 @@ export async function getRandomCodingChallenge(
     return availableChallenges[Math.floor(Math.random() * availableChallenges.length)];
 }
 
+// Outputs like `print(i, end=" ")` end in a space the player can't see and the
+// answer box trims, so compare with outer whitespace ignored on both sides.
+function isCodingAnswerCorrect(userAnswer: string, expected: string): boolean {
+    return userAnswer.trim() === expected.trim();
+}
+
 // Check coding challenge answer and award points
 export async function checkCodingAnswer(
     userId: string,
@@ -407,7 +413,7 @@ export async function checkCodingAnswer(
 ): Promise<{ correct: boolean; pointsEarned: number; correctAnswer?: string; saveFailed?: boolean }> {
     // For anonymous users, don't record or award points
     if (userId === "anonymous") {
-        const correct = userAnswer === challenge.output;
+        const correct = isCodingAnswerCorrect(userAnswer, challenge.output);
         return {
             correct,
             pointsEarned: 0,
@@ -425,8 +431,8 @@ export async function checkCodingAnswer(
         };
     }
 
-    // Check answer (exact string match)
-    const correct = userAnswer === challenge.output;
+    // Check answer (exact match, ignoring leading/trailing whitespace)
+    const correct = isCodingAnswerCorrect(userAnswer, challenge.output);
 
     if (correct) {
         try {
