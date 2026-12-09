@@ -18,8 +18,9 @@ export default function CustomError({
   }, [error])
 
   return <div>
-    <ErrorPopup error={error}>
+    <ErrorPopup error={error} close={reset}>
       <p className="mb-4">Sorry, an uncaught error occurred somewhere. This is not supposed to happen. Contact us if the problem persists.</p>
+      <button type="button" className="btn-primary font-mono" onClick={reset}>Try again</button>
     </ErrorPopup>
   </div>
 }

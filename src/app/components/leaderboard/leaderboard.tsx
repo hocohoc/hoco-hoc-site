@@ -32,10 +32,12 @@ export default function Leaderboard(props: Props) {
             </thead>
             <tbody ref={animationParent}>
                 {props.schools.map((school, index) => {
-                    return <tr key={school.id} className={`border-b border-slate-700 ${topStyles(index)}`}>
-                        <td className="p-5 font-bold text-xl md:text-2xl text-center font-mono border-r border-r-gray-700">{index+1}</td>
+                    // Competition ranking: tied schools share a place (1, 2, 2, 4)
+                    const rank = props.schools.findIndex(s => s.score === school.score)
+                    return <tr key={school.id} className={`border-b border-slate-700 ${topStyles(rank)}`}>
+                        <td className="p-5 font-bold text-xl md:text-2xl text-center font-mono border-r border-r-gray-700">{rank+1}</td>
                         <td className="p-5 md:text-lg border-r border-r-gray-700">{school.name}</td>
-                        <td className="p-5 font-bold text-xl md:text-2xl text-center">{school.score}</td>
+                        <td className="p-5 font-bold text-xl md:text-2xl text-center">{Math.round(school.score)}</td>
                     </tr>;
                 })}
             </tbody>

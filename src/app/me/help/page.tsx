@@ -23,7 +23,7 @@ export default function HelpPage() {
       <p className="text-lg mb-4">
         Encounter issues or have questions? Contact us at <a className="font-bold underline" href="mailto:mdhocohoc@gmail.com"> mdhocohoc@gmail.com </a>.
       </p>
-      {status && status.statusMessage.length > 0 ?
+      {status && status.statusMessage?.length > 0 ?
         <div className="p-2 bg-amber-950 text-amber-100 rounded border border-amber-400">
           <h2 className="font-bold text-lg mb-2 uppercase font-mono">Current Status Message</h2>
           <p> {status.statusMessage} </p>

@@ -60,10 +60,10 @@ export default function AboutUs() {
                 of these will result in double the points for each level.
               </p>
               <p>
-                The students that gain the most points will earn certain prizes
-                including one iPad and two pairs of AirPods. Additionally, the
-                winning school will gain a trophy for scoring the most points
-                during the event.
+                Every 10 points a student earns is one raffle ticket for prizes
+                including one iPad and two pairs of AirPods. The top three
+                schools by total points win $300, $50 and $50, and the winning
+                school is recognized with a banner on our website.
               </p>
             </div>
           </div>

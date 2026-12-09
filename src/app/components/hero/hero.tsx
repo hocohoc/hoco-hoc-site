@@ -28,9 +28,9 @@ export default function Hero() {
                     <p className="mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono">
                         <span className="text-xs font-medium uppercase tracking-[0.12em] text-sky-300">December</span>
                         <span className="whitespace-nowrap text-lg font-medium text-slate-100">
-                            <time dateTime="2026-12-08">7</time>
+                            <time dateTime="2026-12-07">7</time>
                             <span className="px-1.5 text-slate-400">–</span>
-                            <time dateTime="2026-12-15">11</time>
+                            <time dateTime="2026-12-11">11</time>
                         </span>
                         <span className="text-sm text-slate-400">2026</span>
                     </p>

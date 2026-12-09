@@ -1,7 +1,11 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "../seo";
 
-export const metadata: Metadata = { title: "Accessibility" };
+export const metadata = createPageMetadata({
+  title: "Accessibility",
+  description: "How HoCoHOC supports students and staff using assistive technology, and how to report an accessibility problem.",
+  path: "/accessibility",
+});
 
 export default function AccessibilityPage() {
   return <div className="max-w-3xl mx-auto px-6 py-12 space-y-8">

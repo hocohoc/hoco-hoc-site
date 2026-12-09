@@ -199,10 +199,14 @@ export function getSchoolByID(id: string): School {
     return schools.find(school => school.id == id)
 }
 
-export function onScoresChange(callback: (scores: Scores) => void): Unsubscribe {
+// Calls back with {} when the doc is missing; onError gets read failures.
+export function onScoresChange(callback: (scores: Scores) => void, onError?: (err: Error) => void): Unsubscribe {
     let ref = doc(db, "aggregate/school-scores")
     return onSnapshot(ref, (scores) => {
-        callback(scores.data() as Scores)
+        callback((scores.data() ?? {}) as Scores)
+    }, (err) => {
+        console.error("Error loading school scores:", err)
+        onError?.(err)
     })
 }
 

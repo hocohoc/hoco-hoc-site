@@ -6,10 +6,11 @@ import { School, getSchoolByID, onScoresChange } from "../services/schoolsServic
 
 export default function LeaderboardPage() {
     let [schools, setSchools] = useState<School[]>([])
+    let [loading, setLoading] = useState(true)
+    let [loadError, setLoadError] = useState(false)
 
     useEffect(() => {
         let unsub = onScoresChange((scores) => {
-            console.log(scores)
             let arr: School[] = []
             for (let id in scores) {
                 let school = getSchoolByID(id)
@@ -17,6 +18,11 @@ export default function LeaderboardPage() {
                 arr.push({ ...school, score: scores[id] })
             }
             setSchools(arr)
+            setLoading(false)
+            setLoadError(false)
+        }, () => {
+            setLoading(false)
+            setLoadError(true)
         })
 
         return unsub
@@ -27,8 +33,6 @@ export default function LeaderboardPage() {
             return a.score == b.score ? (a.name > b.name ? 1 : -1) : (b.score - a.score)
         })
     }
-
-    const loading = schools.length === 0
 
     return <div className="p-4 flex flex-col items-center">
         <div className="max-w-2xl w-full">
@@ -42,6 +46,8 @@ export default function LeaderboardPage() {
                         <div key={i} className="h-14 rounded bg-slate-800 animate-pulse" style={{ opacity: 1 - i * 0.1 }} />
                     ))}
                 </div>
+            ) : loadError ? (
+                <p className="p-2 bg-slate-800 rounded" role="alert"> The leaderboard could not be loaded. Check your connection and reload the page. </p>
             ) : sort(schools).length > 0 ?
                 <Leaderboard schools={sort(schools)} className="w-full" />
                 : <p className="p-2 bg-slate-800 rounded"> No schools have gained any points... </p>
