@@ -40,9 +40,23 @@ export type Section = {
 }
 
 //for admin
-export async function createSection(section: Section) {
+// Creating refuses an id that is already taken. Editing writes only the fields
+// the editor changes: a merge replaces arrays and maps whole, so writing the
+// editor's copy of `articles` or `points` could drop articles added since.
+export async function createSection(section: Section, editing = false) {
     let ref = doc(db, "sections/" + section.id)
-    await setDoc(ref, section, { merge: true })
+    if (editing) {
+        await updateDoc(ref, {
+            title: section.title,
+            description: section.description,
+            index: section.index
+        })
+        return
+    }
+    if ((await getDoc(ref)).exists()) {
+        throw new Error(`A section with the id "${section.id}" already exists.`)
+    }
+    await setDoc(ref, section)
 }
 
 export async function incrementViewCount() {
@@ -52,10 +66,22 @@ export async function incrementViewCount() {
     })
 }
 
-export async function createArticle(article: Article, section_id: string) {
+export async function createArticle(article: Article, section_id: string, editing = true) {
     let ref = doc(db, "articles/" + article.id)
+    if (!editing && (await getDoc(ref)).exists()) {
+        throw new Error(`An article with the id "${article.id}" already exists.`)
+    }
 
-    await setDoc(ref, article, { merge: true })
+    // Quiz points are owned by setArticleQuiz, which keeps the article, its
+    // section and the quiz docs in step. Never write them from the article form:
+    // its copy can be stale and would make the shown cap differ from what the
+    // quiz actually awards.
+    const { quiz: _quiz, ...articleFields } = article
+    // A cleared video is left as undefined by the editor, which Firestore
+    // rejects; remove the field instead.
+    const payload: Record<string, unknown> = { ...articleFields }
+    if ("video" in payload && !payload.video) payload.video = deleteField()
+    await setDoc(ref, payload, { merge: true })
     await updateDoc(doc(db, "sections/" + section_id), {
         articles: arrayUnion(ref)
     })
@@ -180,7 +206,7 @@ export async function setArticleQuiz(articleID: string, sectionID: string, hasQu
     await updateDoc(articleRef, {
         quiz: hasQuiz ? {
             points: pts
-        } : undefined
+        } : deleteField()
     })
     await updateDoc(sectionRef, {
         ["points." + articleID]: hasQuiz ? pts : 0

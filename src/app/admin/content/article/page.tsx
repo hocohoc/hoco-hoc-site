@@ -44,11 +44,11 @@ export default function AdminArticleEditPage() {
         //console.log(sectionID)
         article.sectionID = sectionID
 
-        createArticle(article, sectionID).then(() => {
+        createArticle(article, sectionID, editing).then(() => {
             alert("Section successfully updated/created!")
             router.back()
         }).catch(err => {
-            alert("An error occured, see the console!")
+            alert("An error occured: " + (err instanceof Error ? err.message : "see the console!"))
             console.log(err)
         })
     }
