@@ -36,6 +36,11 @@ service cloud.firestore {
         && request.auth.token.email.lower().matches('.*@hcpss[.]org$');
     }
 
+    // Emails banned for breaking contest rules (written with the Admin SDK).
+    function isBanned() {
+      return exists(/databases/$(database)/documents/banned/$(request.auth.token.email.lower()));
+    }
+
     function mySchool() {
       return get(userPath(request.auth.uid)).data.get('school', '');
     }
@@ -102,6 +107,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Each user may check only their own ban; the list itself stays private.
+    match /banned/{email} {
+      allow get: if signedIn() && request.auth.token.email.lower() == email;
+    }
+
     match /config/{id} {
       allow read: if true;
       allow write: if isAdmin();
@@ -154,6 +164,7 @@ service cloud.firestore {
         || (isTeacher() && resource.data.school == mySchool());
 
       allow create: if signedIn()
+        && !isBanned()
         && request.auth.uid == uid
         && request.resource.data.uid == uid
         && request.resource.data.email == request.auth.token.email
@@ -171,6 +182,7 @@ service cloud.firestore {
             .hasOnly(['preferredLanguage', 'articlesStartedID', 'articlesCompletedID'])
           // game award: only scores.games changes, by the pending award's points
           || (eventLive()
+              && !isBanned()
               && request.resource.data.diff(resource.data).affectedKeys() == ['scores'].toSet()
               && request.resource.data.scores.diff(resource.data.scores).affectedKeys() == ['games'].toSet()
               && request.resource.data.scores.games == resource.data.scores.get('games', 0) + pendingPoints(uid)
