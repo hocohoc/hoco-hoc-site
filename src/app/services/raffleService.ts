@@ -131,6 +131,8 @@ export async function getRaffleEntries(): Promise<RaffleEntry[]> {
     const pointsPerEntry = 10;
 
     return userSnap.docs
+        // Disqualified students (set by an admin script) can't win prizes.
+        .filter((doc) => doc.data().prizeEligible !== false)
         .map((doc) => {
             const data = doc.data();
             const totalPoints = (Object.values(data.scores || {}) as number[]).reduce(

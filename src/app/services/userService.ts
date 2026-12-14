@@ -86,6 +86,15 @@ export async function signInWithGoogle(): Promise<User> {
         );
     }
 
+    // Accounts banned for breaking contest rules (banned/{email}, admin-written).
+    const banned = await getDoc(doc(db, "banned/" + email.toLowerCase()));
+    if (banned.exists()) {
+        await signOut(auth);
+        throw new Error(
+            "This account has been removed from the Hour of Code contest. Contact your school if you have questions."
+        );
+    }
+
     return user;
 }
 
